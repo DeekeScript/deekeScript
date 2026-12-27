@@ -844,11 +844,6 @@ let task = {
             Common.log('清除抖音缓存失败', e, e.message);
         }
 
-        if (this.findVisibleText(['取消', 'Cancel'], 400)) {
-            this.clickVisibleText(['取消', 'Cancel'], 600);
-            System.sleep(500);
-        }
-        Common.back(4);
         App.backApp();
         System.sleep(1000);
     },
