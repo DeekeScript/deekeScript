@@ -55,12 +55,17 @@
                 "value": 5
               },
               {
-                "type": "numberRange",
+                "type": "number",
                 "label": "每轮休息最大随机值（分钟）",
                 "name": "toker_run_random_minute",
-                "max": 30,
-                "min": 1,
-                "value": 1
+                "value": 1,
+                "notice": "* 请输入 1-30 的整数"
+              },
+              {
+                "type": "number",
+                "label": "操作N轮清除抖音缓存（0为不清理）",
+                "name": "toker_clear_cache_rounds",
+                "value": 0
               },
               {
                 "type": "textArea",
@@ -110,31 +115,25 @@
                     ]
                   },
                   {
-                    "type": "numberRange",
+                    "type": "number",
                     "label": "作品点赞概率",
                     "name": "toker_zan_rate",
-                    "max": 100,
-                    "min": 0,
-                    "step": 1,
-                    "value": 100
+                    "value": 100,
+                    "notice": "* 请输入 0-100 的整数"
                   },
                   {
-                    "type": "numberRange",
+                    "type": "number",
                     "label": "作品收藏概率",
                     "name": "toker_collect_rate",
-                    "max": 100,
-                    "min": 0,
-                    "step": 1,
-                    "value": 100
+                    "value": 100,
+                    "notice": "* 请输入 0-100 的整数"
                   },
                   {
-                    "type": "numberRange",
+                    "type": "number",
                     "label": "关注博主概率",
                     "name": "toker_focus_rate",
-                    "max": 100,
-                    "min": 0,
-                    "step": 1,
-                    "value": 100
+                    "value": 100,
+                    "notice": "* 请输入 0-100 的整数"
                   },
                   {
                     "type": "textArea",
@@ -152,13 +151,11 @@
                 "value": false,
                 "childrenParams": [
                   {
-                    "type": "numberRange",
+                    "type": "number",
                     "label": "评论频率（%）",
                     "name": "toker_comment_rate",
-                    "max": 100,
-                    "min": 0,
-                    "step": 1,
-                    "value": 100
+                    "value": 100,
+                    "notice": "* 请输入 0-100 的整数"
                   },
                   {
                     "type": "checkboxGroup",
@@ -238,22 +235,18 @@
                     "notice": "* 不填写则不限制"
                   },
                   {
-                    "type": "numberRange",
+                    "type": "number",
                     "label": "关注频率（%）",
                     "name": "toker_comment_setting_focus_rate",
-                    "max": 100,
-                    "min": 0,
-                    "step": 1,
-                    "value": 1
+                    "value": 1,
+                    "notice": "* 请输入 0-100 的整数"
                   },
                   {
-                    "type": "numberRange",
+                    "type": "number",
                     "label": "私信频率（%）",
                     "name": "toker_comment_setting_private_msg_rate",
-                    "max": 100,
-                    "min": 0,
-                    "step": 1,
-                    "value": 1
+                    "value": 1,
+                    "notice": "* 请输入 0-100 的整数"
                   },
                   {
                     "type": "textArea",
@@ -262,22 +255,18 @@
                     "value": "你好\n\n厉害了"
                   },
                   {
-                    "type": "numberRange",
+                    "type": "number",
                     "label": "首作品点赞概率",
                     "name": "toker_comment_setting_video_zan_rate",
-                    "max": 100,
-                    "min": 0,
-                    "step": 1,
-                    "value": 18
+                    "value": 18,
+                    "notice": "* 请输入 0-100 的整数"
                   },
                   {
-                    "type": "numberRange",
+                    "type": "number",
                     "label": "首作品评论概率",
                     "name": "toker_comment_setting_video_comment_rate",
-                    "max": 100,
-                    "min": 0,
-                    "step": 1,
-                    "value": 18
+                    "value": 18,
+                    "notice": "* 请输入 0-100 的整数"
                   },
                   {
                     "type": "checkboxGroup",
@@ -356,22 +345,18 @@
                     "value": 30
                   },
                   {
-                    "type": "numberRange",
+                    "type": "number",
                     "label": "评论赞频率（%）",
                     "name": "toker_back_comment_zan_rate",
-                    "max": 100,
-                    "min": 0,
-                    "step": 1,
-                    "value": 25
+                    "value": 25,
+                    "notice": "* 请输入 0-100 的整数"
                   },
                   {
-                    "type": "numberRange",
+                    "type": "number",
                     "label": "评论区回复频率（%）",
                     "name": "toker_back_comment_rate",
-                    "max": 100,
-                    "min": 0,
-                    "step": 1,
-                    "value": 25
+                    "value": 25,
+                    "notice": "* 请输入 0-100 的整数"
                   },
                   {
                     "type": "checkboxGroup",
@@ -444,54 +429,44 @@
       "file": "script/task.html"
     },
     {
-      "title": "智能话术",
-      "icon": "images/test/ai.png",
+      "title": "AI评论",
+      "icon": "images/test/ai-comment.png",
       "type": "settingService",
       "settingPage": {
         "params": [
           {
             "type": "switch",
-            "label": "开启{NAME}智能AI话术",
-            "value": false,
-            "name": "setting_baidu_wenxin_switch"
-          },
-          {
-            "type": "radio",
-            "label": "请选择角色",
-            "name": "setting_baidu_wenxin_role",
-            "value": "1",
-            "dataFrom": "role",
-            "options": []
+            "label": "开启AI热评",
+            "name": "setting_ai_hot_comment_switch",
+            "value": false
           },
           {
             "type": "text",
-            "label": "{NAME} Key",
-            "value": "如：NZmgn5urWoHhKWe8XbGMdbUp",
-            "name": "setting_baidu_wenxin_key"
+            "label": "AI接口地址",
+            "name": "setting_ai_comment_url",
+            "value": "https://api.deepseek.com"
           },
           {
             "type": "text",
-            "label": "{NAME} Secret",
-            "name": "setting_baidu_wenxin_secret",
-            "value": "如：brIq133KaAPNEkn109avxl7MXUHHW0kg"
+            "label": "AI Key",
+            "name": "setting_ai_comment_key",
+            "value": ""
+          },
+          {
+            "type": "text",
+            "label": "AI模型",
+            "name": "setting_ai_comment_model",
+            "value": "deepseek-flash"
+          },
+          {
+            "type": "textArea",
+            "label": "AI提示词",
+            "name": "setting_ai_comment_prompt",
+            "value": "融合标题和3个热评重新生成一条评论，20字以内，不要带引号，不要解释。"
           },
           {
             "type": "notice",
-            "title": "如果开启超级霸屏，请配置账号收藏的表情图",
-            "hidden": true
-          },
-          {
-            "type": "numberRange",
-            "label": "超级霸屏(%)",
-            "name": "setting_comment_with_photo",
-            "value": 0,
-            "min": 0,
-            "max": 100,
-            "hidden": false
-          },
-          {
-            "type": "notice",
-            "title": "* 开启后，将使用{NAME}官方AI角色（可自定义）进行评论和私信，让拓客变得更简单~",
+            "title": "* 开启「AI热评」后，评论作品、首作品评论、回复评论只要勾选了「文字」，就会自动生成热评，不再使用预设文字。AI生成失败时，会回退到预设文字评论。未勾选「文字」时不会调用AI。\n* 生成时会读取视频标题和前三条评论，并按下面格式提交：标题、热评1、热评2、热评3、要求。提示词只需填写要求。如果没有评论，则只根据标题生成。\n* 接口按 OpenAI 兼容格式调用。",
             "textColor": "#AA0000",
             "textSize": 16
           }
@@ -573,10 +548,6 @@
     {
       "type": "checkBind",
       "url": "/dke/checkBind"
-    },
-    {
-      "type": "aiSpeechToken",
-      "url": "/dke/getBaiduToken"
     },
     {
       "type": "config",

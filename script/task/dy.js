@@ -4,6 +4,7 @@ let Comment = require('../dy/Comment');
 let User = require('../dy/User');
 let Dy = require('../dy/Dy');
 let Statistics = require('../statistics/statistics');
+let AiComment = require('../service/aiComment');
 
 let task = {
     log() {
@@ -11,6 +12,65 @@ let task = {
         let file = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
         let allFile = "log-log-" + file + ".txt";
         Log.setFile(allFile);
+    },
+
+    pickText(contents) {
+        if (!contents || contents.length == 0) {
+            return '';
+        }
+        return contents[Math.floor(Math.random() * contents.length)];
+    },
+
+    getVideoTitle(fallback) {
+        let title = '';
+        try {
+            title = Dy.getDesc() || '';
+        } catch (e) {
+            Common.log('读取视频标题失败', e, e.message);
+        }
+        return title || fallback || '';
+    },
+
+    buildAiContext(ctx) {
+        ctx = ctx || {};
+        ctx.title = ctx.title || ctx.desc || this.getVideoTitle();
+        if (!AiComment.isEnabled()) {
+            return ctx;
+        }
+        let tops = [];
+        try {
+            tops = Comment.getTopComments(3) || [];
+        } catch (e) {
+            Common.log('读取前三条评论失败', e, e.message);
+        }
+        if (!tops.length) {
+            Common.log('没有读到评论，按标题生成热评');
+            ctx.hotComments = [];
+            return ctx;
+        }
+        ctx.hotComments = tops.map((item) => {
+            return item.content || '';
+        }).filter((text) => {
+            return !!text;
+        }).slice(0, 3);
+        Common.log('热评标题', ctx.title);
+        Common.log('热评参考评论', ctx.hotComments.join(' | '));
+        return ctx;
+    },
+
+    resolveCommentText(types, contents, ctx) {
+        types = types || [];
+        if (types.includes('0')) {
+            if (AiComment.isEnabled()) {
+                let aiMsg = AiComment.generate(this.buildAiContext(ctx || {}));
+                if (aiMsg) {
+                    return aiMsg;
+                }
+                Common.log('AI评论生成失败，改用预设文字评论');
+            }
+            return this.pickText(contents);
+        }
+        return '';
     },
 
     dealComment(cfg) {
@@ -25,12 +85,15 @@ let task = {
         }
 
         Common.log('准备打开评论区');
+        let videoTitle = this.getVideoTitle();
+        let videoNickname = Dy.getNickname();
         Video.openComment(!!Video.getCommentCount());
         Common.log('评论类型', cfg.commentTypes);
-        let msg = '';
-        if (cfg.commentTypes.includes('0')) {
-            msg = cfg.commentContents[Math.floor(Math.random() * cfg.commentContents.length)];
-        }
+        let msg = this.resolveCommentText(cfg.commentTypes, cfg.commentContents, {
+            nickname: videoNickname,
+            desc: videoTitle,
+            title: videoTitle,
+        });
 
         let atName = '';
         if (cfg.commentTypes.includes('2') && cfg.commentAtNames && cfg.commentAtNames.length > 0) {
@@ -192,12 +255,18 @@ let task = {
                                 }
 
                                 if (cfg.videoCommentRate >= commentRate) {
+                                    let videoTitle = this.getVideoTitle();
+                                    let videoNickname = Dy.getNickname();
                                     Video.openComment(!!Video.getCommentCount());
                                     Common.log('开启评论窗口');
-                                    let msg = cfg.videoCommentContents[Math.floor(Math.random() * cfg.videoCommentContents.length)];
+                                    let msg = this.resolveCommentText(cfg.videoCommentTypes, cfg.videoCommentContents, {
+                                        nickname: videoNickname,
+                                        desc: videoTitle,
+                                        title: videoTitle,
+                                    });
                                     let atName = cfg.videoCommentAtNames[Math.ceil(0.001 + Math.random() * cfg.videoCommentAtNames.length)];
                                     let img = cfg.videoCommentImages[Math.floor(Math.random() * cfg.videoCommentImages.length)];
-                                    if (!cfg.videoCommentTypes.includes("0")) {
+                                    if (!msg) {
                                         msg = null;
                                     }
 
@@ -208,7 +277,10 @@ let task = {
                                     if (!cfg.videoCommentTypes.includes("1")) {
                                         img = null;
                                     }
-                                    if (Comment.commentMsg(msg, atName, img)) {///////////////////////////////////操作  评论视频
+                                    if (!msg && !img && !atName) {
+                                        Common.log('评论内容和图片均为空，跳过评论');
+                                        Common.back();
+                                    } else if (Comment.commentMsg(msg, atName, img)) {///////////////////////////////////操作  评论视频
                                         Statistics.comment();
                                     }
                                     System.sleep(1500 + 2000 * Math.random());
@@ -326,11 +398,17 @@ let task = {
                             if (backTag) {
                                 backTag.click();
                                 System.sleep(1500);
-                                let msg = backCfg.comments[Math.floor(Math.random() * backCfg.comments.length)];
+                                let videoTitle = this.getVideoTitle();
+                                let msg = this.resolveCommentText(backCfg.type, backCfg.comments, {
+                                    nickname: comments[k].nickname,
+                                    desc: videoTitle,
+                                    title: videoTitle,
+                                    comment: comments[k]['content'],
+                                });
                                 let atName = backCfg.atUserNames[Math.floor(Math.random() * backCfg.atUserNames.length)];
                                 let img = backCfg.comentImages[Math.floor(Math.random() * backCfg.comentImages.length)];
 
-                                if (!backCfg.type.includes("0")) {
+                                if (!msg) {
                                     msg = null;
                                 }
 
@@ -342,10 +420,13 @@ let task = {
                                     img = null;
                                 }
 
-                                if (Comment.commentMsg(msg, atName, img)) {///////////////////////////////////操作  回复评论
+                                if (!msg && !img && !atName) {
+                                    Common.log('回复内容和图片均为空，跳过回复');
+                                    Common.back();
+                                } else if (Comment.commentMsg(msg, atName, img)) {///////////////////////////////////操作  回复评论
                                     Statistics.comment();
+                                    Common.log('回复了评论');
                                 }
-                                Common.log('回复了评论');
                                 System.sleep(1000);
                             }
                         } else {
@@ -576,6 +657,159 @@ let task = {
         }
         return true;
     },
+
+    findVisibleText(texts, timeoutMs) {
+        let start = Date.now();
+        timeoutMs = timeoutMs || 3000;
+        while (Date.now() - start < timeoutMs) {
+            for (let i = 0; i < texts.length; i++) {
+                let tag = UiSelector().text(texts[i]).isVisibleToUser(true).findOnce();
+                if (!tag) {
+                    tag = UiSelector().desc(texts[i]).isVisibleToUser(true).findOnce();
+                }
+                if (tag) {
+                    return tag;
+                }
+            }
+            System.sleep(300);
+        }
+        return null;
+    },
+
+    clickTag(tag) {
+        if (!tag) {
+            return false;
+        }
+        let node = tag;
+        for (let i = 0; i < 6 && node; i++) {
+            if (node.isClickable() && node.click()) {
+                return true;
+            }
+            node = node.parent();
+        }
+        Common.click(tag);
+        return true;
+    },
+
+    clickVisibleText(texts, timeoutMs) {
+        let tag = this.findVisibleText(texts, timeoutMs);
+        if (!tag) {
+            return false;
+        }
+        Common.log('点击', tag.text() || tag.desc());
+        return this.clickTag(tag);
+    },
+
+    cacheButtonTexts() {
+        return ['清除缓存', '清空缓存', 'Clear cache', 'CLEAR CACHE'];
+    },
+
+    storageEntryTexts() {
+        return ['存储占用', '存储空间', '存储', '应用存储', '存储和缓存', 'Storage'];
+    },
+
+    isDangerousClearText(text) {
+        text = String(text || '');
+        return text.indexOf('清除数据') !== -1
+            || text.indexOf('清除全部') !== -1
+            || text.indexOf('删除数据') !== -1
+            || text.indexOf('清空数据') !== -1;
+    },
+
+    clickClearCacheButton(timeoutMs) {
+        let tag = this.findVisibleText(this.cacheButtonTexts(), timeoutMs);
+        if (!tag) {
+            return false;
+        }
+        let label = tag.text() || tag.desc() || '';
+        if (this.isDangerousClearText(label)) {
+            Common.log('跳过危险清理项', label);
+            return false;
+        }
+        if (tag.isEnabled && !tag.isEnabled()) {
+            Common.log('清除缓存按钮不可用', label);
+            return false;
+        }
+        Common.log('点击', label);
+        return this.clickTag(tag);
+    },
+
+    confirmClearCacheDialog() {
+        let dataClear = this.findVisibleText(['清除数据', '清除全部数据', '删除数据'], 400);
+        let cacheClear = this.findVisibleText(this.cacheButtonTexts(), 200);
+        if (dataClear && !cacheClear) {
+            Common.log('检测到清除数据确认框，取消以免误清账号数据');
+            this.clickVisibleText(['取消', 'Cancel'], 800);
+            return false;
+        }
+        this.clickVisibleText(['确定', '确认', 'OK'], 1200);
+        return true;
+    },
+
+    swipeAppInfoPage() {
+        let x = Device.width() / 2;
+        Gesture.swipe(x, Device.height() * 0.72, x, Device.height() * 0.38, 350);
+    },
+
+    openStorageClearPanel() {
+        if (this.findVisibleText(this.cacheButtonTexts(), 600)) {
+            return true;
+        }
+        for (let i = 0; i < 4; i++) {
+            if (this.clickVisibleText(this.storageEntryTexts(), 800)) {
+                System.sleep(1500);
+                if (this.findVisibleText(this.cacheButtonTexts(), 2000)) {
+                    return true;
+                }
+            }
+            this.swipeAppInfoPage();
+            System.sleep(600);
+        }
+        return !!this.findVisibleText(this.cacheButtonTexts(), 800);
+    },
+
+    clearDouyinCache() {
+        let pkg = 'com.ss.android.ugc.aweme';
+        Common.log('开始清除抖音缓存');
+        try {
+            App.openAppSetting(pkg);
+            System.sleep(2000);
+
+            if (this.clickVisibleText(['强行停止', '强制停止', '结束运行'], 1200)) {
+                System.sleep(800);
+                this.clickVisibleText(['确定', '确认'], 1200);
+                System.sleep(1000);
+            }
+
+            if (!this.openStorageClearPanel()) {
+                Common.log('未找到清除缓存入口');
+            } else if (!this.clickClearCacheButton(3000)) {
+                Common.log('未找到清除缓存按钮');
+            } else {
+                System.sleep(800);
+                this.confirmClearCacheDialog();
+                System.sleep(1500);
+                if (this.findVisibleText(this.cacheButtonTexts(), 500)) {
+                    Common.log('清除缓存面板仍在，再次点击清除缓存');
+                    this.clickClearCacheButton(1500);
+                    System.sleep(800);
+                    this.confirmClearCacheDialog();
+                    System.sleep(1200);
+                }
+                Common.log('抖音缓存清理完成');
+            }
+        } catch (e) {
+            Common.log('清除抖音缓存失败', e, e.message);
+        }
+
+        if (this.findVisibleText(['取消', 'Cancel'], 400)) {
+            this.clickVisibleText(['取消', 'Cancel'], 600);
+            System.sleep(500);
+        }
+        Common.back(4);
+        App.backApp();
+        System.sleep(1000);
+    },
 }
 
 let config = {
@@ -586,6 +820,7 @@ let config = {
     count: Storage.getInteger('toker_video_count'),
     runVideoCount: Storage.getInteger('toker_run_video_count'),
     runRandomMinute: Storage.getInteger('toker_run_random_minute'),
+    clearCacheRounds: Storage.getInteger('toker_clear_cache_rounds'),
     user: {
         toker_user: Storage.getBoolean('toker_user'),
         gender: Storage.getArray('toker_sex'),
@@ -632,12 +867,18 @@ let config = {
     } : null,
 }
 
+let roundCount = 0;
 while (true) {
     try {
         task.log();
         Common.log('配置：', config);
         if (task.run(config)) {
+            roundCount++;
             App.backApp();
+            if (config.clearCacheRounds > 0 && roundCount % config.clearCacheRounds == 0) {
+                Common.log('已操作', roundCount, '轮，开始清除抖音缓存');
+                task.clearDouyinCache();
+            }
             let startTime = Date.parse(new Date()) / 1000;
             let sleepSecond = config.runRandomMinute / 2 + Math.random() * config.runRandomMinute / 2;
             Common.log('等待', sleepSecond, '分钟');

@@ -144,6 +144,32 @@ let Comment = {
         return true;
     },
     containers: [],
+    getTopComments(limit) {
+        limit = limit || 3;
+        let contains = UiSelector().filter(v => {
+            return (v.className() == 'android.view.ViewGroup' || v.className() == 'android.widget.FrameLayout') && v.desc() && v.children().findOne(Common.id('avatar'));
+        }).isVisibleToUser(true).find();
+
+        let result = [];
+        for (let i in contains) {
+            this.tag = contains[i];
+            let nickname = this.getNickname();
+            let content = this.getContent();
+            if (!content) {
+                continue;
+            }
+            result.push({
+                nickname: nickname || '',
+                content: content,
+            });
+            if (result.length >= limit) {
+                break;
+            }
+        }
+        Common.log('读取前几条评论', result.length);
+        return result;
+    },
+
     getList(type) {
         let moreTag = UiSelector().text('已折叠部分评论').isVisibleToUser(true).findOne();
         if (moreTag) {
