@@ -14,6 +14,43 @@ let task = {
         Log.setFile(allFile);
     },
 
+    ensureAccessibility() {
+        if (Access.isAccessibilityServiceEnabled()) {
+            return;
+        }
+        Common.log('未开启无障碍，停止任务');
+        let openSetting = false;
+        try {
+            openSetting = FloatDialogs.confirm(
+                '请开启无障碍',
+                '当前未开启无障碍服务，任务已停止。请打开无障碍后，重新点击运行。',
+                '去打开',
+                '关闭',
+                function () {
+                    return false;
+                }
+            );
+        } catch (e) {
+            Common.log('无障碍弹窗失败', e, e.message);
+        }
+        if (openSetting) {
+            this.openAccessibilitySetting();
+        }
+        System.exit();
+    },
+
+    openAccessibilitySetting() {
+        try {
+            let Intent = Packages.android.content.Intent;
+            let intent = new Intent(Packages.android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            App.startActivity(intent);
+            Common.log('已打开无障碍设置');
+        } catch (e) {
+            Common.log('打开无障碍设置失败', e, e.message);
+        }
+    },
+
     pickText(contents) {
         if (!contents || contents.length == 0) {
             return '';
@@ -614,6 +651,7 @@ let task = {
 
         while (true) {
             //判断是不是在指定页面，不是则尝试返回
+            this.ensureAccessibility();
             try {
                 Common.log('backXPage', '剩余视频数量：', videoCount);
                 System.setAccessibilityMode('fast');
@@ -634,6 +672,10 @@ let task = {
 
                 System.sleep(3000 + Math.random() * 1000);
             } catch (e) {
+                let msg = (e && e.message) ? String(e.message) : String(e);
+                if (msg.indexOf('Script exit') !== -1 || msg.indexOf('线程中断') !== -1) {
+                    throw e;
+                }
                 Common.log('视频操作报错了：', e, e.message);
                 Video.next(true);
             }
@@ -816,6 +858,7 @@ let task = {
         let sleepSecond = config.runRandomMinute / 2 + Math.random() * config.runRandomMinute / 2;
         Common.log('等待', sleepSecond, '分钟');
         while (true) {
+            this.ensureAccessibility();
             Common.sleep(1000);
             if (Date.parse(new Date()) / 1000 - startTime >= sleepSecond * 60) {
                 Common.log('时间已到，继续操作');
@@ -895,7 +938,10 @@ let config = {
 }
 
 let operatedVideoCount = 0;
+task.log();
+task.ensureAccessibility();
 while (true) {
+    task.ensureAccessibility();
     try {
         task.log();
         Common.log('配置：', config);
@@ -906,6 +952,10 @@ while (true) {
             }
         }
     } catch (e) {
+        let msg = (e && e.message) ? String(e.message) : String(e);
+        if (msg.indexOf('Script exit') !== -1 || msg.indexOf('线程中断') !== -1) {
+            throw e;
+        }
         Common.log('异常处理：', e.message);
     }
 }
