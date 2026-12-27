@@ -398,13 +398,10 @@ let task = {
                             if (backTag) {
                                 backTag.click();
                                 System.sleep(1500);
-                                let videoTitle = this.getVideoTitle();
-                                let msg = this.resolveCommentText(backCfg.type, backCfg.comments, {
-                                    nickname: comments[k].nickname,
-                                    desc: videoTitle,
-                                    title: videoTitle,
-                                    comment: comments[k]['content'],
-                                });
+                                let msg = '';
+                                if (backCfg.type.includes('0')) {
+                                    msg = this.pickText(backCfg.comments);
+                                }
                                 let atName = backCfg.atUserNames[Math.floor(Math.random() * backCfg.atUserNames.length)];
                                 let img = backCfg.comentImages[Math.floor(Math.random() * backCfg.comentImages.length)];
 
