@@ -3,6 +3,7 @@ let Video = require('../dy/Video');
 let Comment = require('../dy/Comment');
 let User = require('../dy/User');
 let Dy = require('../dy/Dy');
+let Statistics = require('../statistics/statistics');
 
 let task = {
     log() {
@@ -49,7 +50,11 @@ let task = {
             return;
         }
 
-        return Comment.commentMsg(msg, atName, img);
+        let commented = Comment.commentMsg(msg, atName, img);
+        if (commented) {
+            Statistics.comment();
+        }
+        return commented;
     },
 
     //cfg是指对评论用户的相关操作
@@ -107,6 +112,7 @@ let task = {
                         Storage.putBoolean('task_dy_toker_comment_' + nickname + '_' + comments[k].nickname, true);
                         try {
                             Comment.intoUserPage(comments[k]);
+                            Statistics.viewUser();
                         } catch (e) {
                             Common.log('进入用户页异常处理：', e, e.message);
                             continue;
@@ -149,6 +155,7 @@ let task = {
                                 Common.log('已关注');
                             } else {
                                 User.focus();
+                                Statistics.focus();
                                 Common.log('关注了');
                                 System.sleep(1500 + 2000 * Math.random());
                             }
@@ -156,10 +163,12 @@ let task = {
 
                         if (cfg.privateRate >= privateRate) {
                             Common.log('直接操作关注和私信引流');
-                            User.privateMsg(
+                            if (User.privateMsg(
                                 cfg.privateTypes,
                                 cfg.privateMsgs[Math.floor(Math.random() * cfg.privateMsgs.length)],
-                            );
+                            )) {
+                                Statistics.privateMsg();
+                            }
                             System.sleep(2000);
                         }
 
@@ -177,6 +186,7 @@ let task = {
                                 Common.log('有视频，直接操作视频引流');
                                 if (cfg.videoZanRate >= zanRate) {
                                     Video.clickZan();
+                                    Statistics.zan();
                                     Common.log('点赞了');
                                     System.sleep(1500 + 2000 * Math.random());
                                 }
@@ -198,7 +208,9 @@ let task = {
                                     if (!cfg.videoCommentTypes.includes("1")) {
                                         img = null;
                                     }
-                                    Comment.commentMsg(msg, atName, img);///////////////////////////////////操作  评论视频
+                                    if (Comment.commentMsg(msg, atName, img)) {///////////////////////////////////操作  评论视频
+                                        Statistics.comment();
+                                    }
                                     System.sleep(1500 + 2000 * Math.random());
                                     Common.log('评论了');
                                     Common.back();//视频页面回到用户页面
@@ -283,6 +295,7 @@ let task = {
                             try {
                                 Common.log('进入用户主页获取性别');
                                 Comment.intoUserPage(comments[k]);
+                                Statistics.viewUser();
                             } catch (e) {
                                 Common.log('进入用户页异常处理2：', e, e.message);
                                 continue;
@@ -303,6 +316,7 @@ let task = {
                         if (backCfg.commentZanRate >= Math.random() && !Comment.isZan(comments[k].tag)) {
                             Log.log('评论赞');
                             Comment.clickZan(comments[k]);
+                            Statistics.zanComment();
                             Common.sleep(1000 + 500 * Math.random());
                         }
 
@@ -328,7 +342,9 @@ let task = {
                                     img = null;
                                 }
 
-                                Comment.commentMsg(msg, atName, img);///////////////////////////////////操作  回复评论
+                                if (Comment.commentMsg(msg, atName, img)) {///////////////////////////////////操作  回复评论
+                                    Statistics.comment();
+                                }
                                 Common.log('回复了评论');
                                 System.sleep(1000);
                             }
@@ -363,6 +379,7 @@ let task = {
         if (config.user.focusRate >= Math.random()) {
             Common.log('关注用户');
             if (Video.intoLocalUserPage()) {
+                Statistics.viewUser();
                 if (config.user.ip.length > 0 && config.user.ip[0] != '') {
                     let ipTag = UiSelector().textContains('IP：').isVisibleToUser(true).findOne();
                     Common.log('ipTag', ipTag);
@@ -398,6 +415,7 @@ let task = {
                     Common.log('已关注');
                 } else {
                     User.focus();
+                    Statistics.focus();
                     Common.sleep(2000 + 2000 * Math.random());
                     Common.back();
                     Common.sleep(1000);
@@ -410,6 +428,7 @@ let task = {
             if (!Video.isZan()) {
                 Common.log('视频未赞');
                 Video.clickZan();
+                Statistics.zan();
                 Common.sleep(2000 + 2000 * Math.random());
                 Common.log('赞视频');
             } else {
@@ -435,6 +454,7 @@ let task = {
         if (!nickname) {
             throw new Error('获取昵称失败');//不在视频页面
         }
+        Statistics.viewVideo();
 
         let ip = Dy.getIp();
         Common.log('ip', ip);
@@ -505,6 +525,7 @@ let task = {
         Comment.closeCommentWindow();
         System.sleep(1000);
         Log.log('关闭评论区');
+        Statistics.viewTargetVideo();
         return true;
     },
     run(config) {

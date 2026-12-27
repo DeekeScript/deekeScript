@@ -1,38 +1,81 @@
 var deekeStatistics = {
+    /**
+     * 统一转成 JS 数字，避免 Rhino 里 Java 数值导致 JSON 序列化失败
+     * @param {any} value
+     * @returns {number}
+     */
+    toNumber(value) {
+        let n = Number(value);
+        return isNaN(n) ? 0 : n;
+    },
+
     getDate() {
         let d = new Date();
         let m = d.getMonth() + 1;
         let date = d.getDate();
         return (m >= 10 ? m : ('0' + m)) + '.' + (date >= 10 ? date : ('0' + date));
     },
+
+    /**
+     * @param {string} key
+     */
+    inc(key) {
+        let time = this.getDate();
+        let count = this.toNumber(Storage.getInteger(key + time));
+        Storage.putInteger(key + time, count + 1);
+    },
+
+    viewVideo() {
+        this.inc('s_viewVideo');
+    },
+
+    viewTargetVideo() {
+        this.inc('s_viewTargetVideo');
+    },
+
+    zan() {
+        this.inc('s_zan');
+    },
+
+    comment() {
+        this.inc('s_comment');
+    },
+
+    zanComment() {
+        this.inc('s_zanComment');
+    },
+
+    privateMsg() {
+        this.inc('s_privateMsg');
+    },
+
+    focus() {
+        this.inc('s_focus');
+    },
+
+    viewUser() {
+        this.inc('s_viewUser');
+    },
+
     getData(time) {
         time = time || this.getDate();
         return {
-            s_viewVideo: Storage.getInteger('s_viewVideo' + time) || 0,
-            s_viewTargetVideo: Storage.getInteger('s_viewTargetVideo' + time) || 0,
-            s_zan: Storage.getInteger('s_zan' + time) || 0,
-            s_comment: Storage.getInteger('s_comment' + time) || 0,
-            s_zanComment: Storage.getInteger('s_zanComment' + time) || 0,
-            s_privateMsg: Storage.getInteger('s_privateMsg' + time) || 0,
-            s_focus: Storage.getInteger('s_focus' + time) || 0,
-            s_viewUser: Storage.getInteger('s_viewUser' + time) || 0,
+            s_viewVideo: this.toNumber(Storage.getInteger('s_viewVideo' + time)),
+            s_viewTargetVideo: this.toNumber(Storage.getInteger('s_viewTargetVideo' + time)),
+            s_zan: this.toNumber(Storage.getInteger('s_zan' + time)),
+            s_comment: this.toNumber(Storage.getInteger('s_comment' + time)),
+            s_zanComment: this.toNumber(Storage.getInteger('s_zanComment' + time)),
+            s_privateMsg: this.toNumber(Storage.getInteger('s_privateMsg' + time)),
+            s_focus: this.toNumber(Storage.getInteger('s_focus' + time)),
+            s_viewUser: this.toNumber(Storage.getInteger('s_viewUser' + time)),
         }
     },
     getWeekDate() {
         let dates = [];
-        // 获取当前日期
         let now = new Date();
-        // 循环获取最近 7 天的日期
-        for (let i = 1; i <= 7; i++) {
-            // 获取当前日期的时间戳
-            let timestamp = now.getTime();
-            // 计算 i 天前的时间戳
-            let dayTimestamp = 24 * 60 * 60 * 1000; // 一天的毫秒数
-            let iDayAgoTimestamp = timestamp - i * dayTimestamp;
-            // 转换为日期对象
-            let date = new Date(iDayAgoTimestamp);
-            // 格式化日期为 "yyyy-MM-dd" 的字符串并存入数组
-            //let year = date.getFullYear();
+        // 含今天在内的近 7 天，按时间正序
+        for (let i = 6; i >= 0; i--) {
+            let date = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
             let month = ("0" + (date.getMonth() + 1)).slice(-2);
             let day = ("0" + date.getDate()).slice(-2);
             dates.push(month + "." + day);
@@ -43,16 +86,15 @@ var deekeStatistics = {
     getWeekData() {
         let dates = this.getWeekDate();
         let data = [];
-        for (let i in dates) {
+        for (let i = 0; i < dates.length; i++) {
             data.push([dates[i], this.getData(dates[i])]);
         }
 
-        //数据整理
-        let res = [];
+        let res = {};
         let ids = ['s_viewVideo', 's_viewTargetVideo', 's_zan', 's_comment', 's_zanComment', 's_privateMsg', 's_focus', 's_viewUser'];
-        for (let i in ids) {
+        for (let i = 0; i < ids.length; i++) {
             res[ids[i]] = [];
-            for (let j = data.length - 1; j >= 0; j--) {
+            for (let j = 0; j < data.length; j++) {
                 res[ids[i]].push([data[j][0], data[j][1][ids[i]]]);
             }
         }
@@ -117,4 +159,8 @@ var deekeStatistics = {
             },
         ];
     }
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = deekeStatistics;
 }

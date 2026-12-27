@@ -506,10 +506,9 @@
       "jsFile": "script/statistics/statistics.js"
     },
     {
-      "title": "上传日志",
+      "title": "分享日志",
       "icon": "images/test/upload.png",
-      "type": "uploadLog",
-      "url": "/dke/uploadLog"
+      "type": "shareLog"
     },
     {
       "title": "系统升级",

@@ -159,7 +159,7 @@
           "type": {
             "type": "string",
             "description": "设置项类型",
-            "enum": ["customerService", "notice", "settingService", "statistics", "uploadLog", "updateApp", "clear", "qiwei"]
+            "enum": ["customerService", "notice", "settingService", "statistics", "uploadLog", "shareLog", "updateApp", "clear", "qiwei"]
           },
           "description": {
             "type": "string",
