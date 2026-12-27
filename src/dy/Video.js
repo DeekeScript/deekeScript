@@ -29,9 +29,41 @@ let Video = {
         Log.log('点赞失败');
         return false;
     },
-    intoUserVideo() {
+    getWorksTag() {
+        let baseMode = System.getAccessibilityMode();
+        Common.log('baseMode', baseMode);
+
         let workTag = UiSelector().descContains('作品').clickable(true).className('androidx.appcompat.app.ActionBar$Tab').isVisibleToUser(true).findOne();
-        if (!workTag || Common.numDeal(workTag.desc()) === 0) {
+        if (!workTag) {
+            return [{
+                text: () => '0',
+            }, null];
+        }
+        System.setAccessibilityMode('!fast');
+
+        let numTag = UiSelector().className('android.widget.TextView').textMatches(/\d+/).filter(v => {
+            return v.bounds().top >= workTag.bounds().top && v.bounds().bottom <= workTag.bounds().bottom && v.bounds().left >= workTag.bounds().left && v.bounds().right <= workTag.bounds().right;
+        }).findOne();
+
+        System.setAccessibilityMode(baseMode);
+        if (!numTag) {
+            return [{
+                text: () => '0',
+            }, null];
+        }
+        return [numTag, workTag];
+    },
+
+    /**
+     * 进入非顶置的最小赞视频
+     * @return {boolean}
+     */
+    intoUserVideo() {
+        let result = this.getWorksTag();
+        let numTag = result[0];
+        let workTag = result[1];
+        if (!numTag || Common.numDeal(numTag.text()) === 0) {
+            Common.log('没有作品');
             return false;
         }
 
@@ -41,19 +73,19 @@ let Video = {
         Gesture.swipe(left, bottom, left, top, 300);
         Common.sleep(2200 + 300 * Math.random());
 
-        //这里需要判断是否是商家t
+        //这里需要判断是否是商家
         if (!workTag.isSelected()) {
-            workTag.click();
+            Common.click(workTag);
             Common.log('点击workTag');
             Common.sleep(2000);
         }
 
-        let containers = UiSelector().descMatches('(视频|图文)').className('android.view.View').filter(v => {
+        let containers = UiSelector().descMatches(/(视频|图文)/).className('android.view.View').filter(v => {
             return v.desc().indexOf('置顶') === -1;
         }).clickable(true).isVisibleToUser(true).find();
         let videoIndex = 0;
         let baseZanCount = 1000000000;
-        let res;
+        let res = false;
 
         //老视频好像没有这种容器，新视频适用这个模式
         if (containers.length > 0) {
@@ -66,7 +98,7 @@ let Video = {
             }
 
             Common.log('最小赞', baseZanCount);
-            Common.log("容器", containers[videoIndex]);
+            Common.log('容器', containers[videoIndex]);
             //注意，这里偶尔通过tag.click点不进去
             res = Common.click(containers[videoIndex]);
         } else {
