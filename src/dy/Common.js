@@ -58,8 +58,13 @@ let Common = {
                 return v.parent().className() == 'android.widget.FrameLayout' && v.parent().bounds().width() == v.parent().bounds().height();
             }).findOne();
 
-            Gesture.click(imageTag.bounds().centerX(), imageTag.bounds().centerY());
+            Gesture.click(imageTag.bounds().left + imageTag.bounds().width() * (0.6 + 0.2 * Math.random()), imageTag.bounds().top + imageTag.bounds().height() * (0.1 + 0.3 * Math.random()));
             System.sleep(500);
+            let nextTag = UiSelector().textContains('下一步').isVisibleToUser(true).findOne();
+            if (nextTag) {
+                Gesture.click(nextTag.bounds().centerX(), nextTag.bounds().centerY());
+                System.sleep(500);
+            }
         } catch (e) {
             Common.log("图片处理异常：", e);
         }

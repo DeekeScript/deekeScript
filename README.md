@@ -54,11 +54,10 @@ npm install
 Typescript/
 ├── @deekeScript/          # TypeScript类型定义文件（请勿删除）
 │   └── @type/
-├── src/                   # 源代码目录
+├── src/                   # 脚本源码目录，运行时直接使用
 │   ├── index.js          # 主入口文件
 │   ├── task/             # 任务相关代码
 │   └── statistics/       # 统计相关代码
-├── script/               # 编译后的脚本文件
 ├── test/                 # 测试文件
 └── images/               # 图片资源
 ```

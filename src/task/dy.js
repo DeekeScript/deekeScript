@@ -624,11 +624,14 @@ let task = {
                 Common.log('dealVideo');
                 if (this.dealVideo(config)) {
                     Common.log('一个视频处理完成');
+                    operatedVideoCount++;
+                    Common.log('已操作视频数', operatedVideoCount);
                     if (--videoCount <= 0) {
                         Common.log('一轮视频处理完成');
                         Video.next(true);
                         return true;
                     }
+                    this.clearCacheIfNeeded(config);
                 }
                 Video.next(true);
 
@@ -810,6 +813,33 @@ let task = {
         App.backApp();
         System.sleep(1000);
     },
+
+    restAndRelaunch(config) {
+        let startTime = Date.parse(new Date()) / 1000;
+        let sleepSecond = config.runRandomMinute / 2 + Math.random() * config.runRandomMinute / 2;
+        Common.log('等待', sleepSecond, '分钟');
+        while (true) {
+            Common.sleep(1000);
+            if (Date.parse(new Date()) / 1000 - startTime >= sleepSecond * 60) {
+                Common.log('时间已到，继续操作');
+                App.launch('com.ss.android.ugc.aweme');
+                Common.sleep(5000);
+                break;
+            }
+        }
+    },
+
+    clearCacheIfNeeded(config) {
+        if (!(config.clearCacheVideos > 0) || operatedVideoCount < config.clearCacheVideos) {
+            return false;
+        }
+        Common.log('已操作', operatedVideoCount, '个视频，开始清除抖音缓存');
+        App.backApp();
+        this.clearDouyinCache();
+        operatedVideoCount = 0;
+        this.restAndRelaunch(config);
+        return true;
+    },
 }
 
 let config = {
@@ -820,7 +850,7 @@ let config = {
     count: Storage.getInteger('toker_video_count'),
     runVideoCount: Storage.getInteger('toker_run_video_count'),
     runRandomMinute: Storage.getInteger('toker_run_random_minute'),
-    clearCacheRounds: Storage.getInteger('toker_clear_cache_rounds'),
+    clearCacheVideos: Storage.getInteger('toker_clear_cache_videos') || Storage.getInteger('toker_clear_cache_rounds'),
     user: {
         toker_user: Storage.getBoolean('toker_user'),
         gender: Storage.getArray('toker_sex'),
@@ -867,29 +897,15 @@ let config = {
     } : null,
 }
 
-let roundCount = 0;
+let operatedVideoCount = 0;
 while (true) {
     try {
         task.log();
         Common.log('配置：', config);
         if (task.run(config)) {
-            roundCount++;
             App.backApp();
-            if (config.clearCacheRounds > 0 && roundCount % config.clearCacheRounds == 0) {
-                Common.log('已操作', roundCount, '轮，开始清除抖音缓存');
-                task.clearDouyinCache();
-            }
-            let startTime = Date.parse(new Date()) / 1000;
-            let sleepSecond = config.runRandomMinute / 2 + Math.random() * config.runRandomMinute / 2;
-            Common.log('等待', sleepSecond, '分钟');
-            while (true) {
-                Common.sleep(1000);
-                if (Date.parse(new Date()) / 1000 - startTime >= sleepSecond * 60) {
-                    Common.log('时间已到，下一轮操作');
-                    App.launch('com.ss.android.ugc.aweme');
-                    Common.sleep(5000);
-                    break;
-                }
+            if (!task.clearCacheIfNeeded(config)) {
+                task.restAndRelaunch(config);
             }
         }
     } catch (e) {

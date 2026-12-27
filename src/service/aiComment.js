@@ -37,7 +37,7 @@ let AiComment = {
         let instruction = this.stripContextLines(prompt);
         instruction = instruction.replace(/^要求[:：]\s*/, '');
         if (!instruction) {
-            instruction = '融合标题和3个热评重新生成一条评论，20字以内，不要带引号，不要解释。';
+            instruction = '根据标题和热评的意思，重写一条自然口语化的新评论，20字以内。不要复述原文，不要把几条评论拼在一起，不要带引号，不要解释。';
         }
         return instruction;
     },

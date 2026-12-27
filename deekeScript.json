@@ -22,7 +22,7 @@
         {
           "title": "智能截流",
           "icon": "images/test/finger.png",
-          "jsFile": "script/task/dy.js",
+          "jsFile": "src/task/dy.js",
           "autoOpen": true,
           "packageName": "com.ss.android.ugc.aweme",
           "runType": "floatSwitch",
@@ -63,8 +63,8 @@
               },
               {
                 "type": "number",
-                "label": "操作N轮清除抖音缓存（0为不清理）",
-                "name": "toker_clear_cache_rounds",
+                "label": "操作N个视频清除抖音缓存（0为不清理）",
+                "name": "toker_clear_cache_videos",
                 "value": 0
               },
               {
@@ -116,21 +116,21 @@
                   },
                   {
                     "type": "number",
-                    "label": "作品点赞概率",
+                    "label": "作品点赞概率（%）",
                     "name": "toker_zan_rate",
                     "value": 100,
                     "notice": "* 请输入 0-100 的整数"
                   },
                   {
                     "type": "number",
-                    "label": "作品收藏概率",
+                    "label": "作品收藏概率（%）",
                     "name": "toker_collect_rate",
                     "value": 100,
                     "notice": "* 请输入 0-100 的整数"
                   },
                   {
                     "type": "number",
-                    "label": "关注博主概率",
+                    "label": "关注博主概率（%）",
                     "name": "toker_focus_rate",
                     "value": 100,
                     "notice": "* 请输入 0-100 的整数"
@@ -256,14 +256,14 @@
                   },
                   {
                     "type": "number",
-                    "label": "首作品点赞概率",
+                    "label": "首作品点赞概率（%）",
                     "name": "toker_comment_setting_video_zan_rate",
                     "value": 18,
                     "notice": "* 请输入 0-100 的整数"
                   },
                   {
                     "type": "number",
-                    "label": "首作品评论概率",
+                    "label": "首作品评论概率（%）",
                     "name": "toker_comment_setting_video_comment_rate",
                     "value": 18,
                     "notice": "* 请输入 0-100 的整数"
@@ -426,7 +426,7 @@
       "title": "功能说明",
       "icon": "images/test/manual.png",
       "type": "notice",
-      "file": "script/task.html"
+      "file": "src/task.html"
     },
     {
       "title": "AI评论",
@@ -462,7 +462,7 @@
             "type": "textArea",
             "label": "AI提示词",
             "name": "setting_ai_comment_prompt",
-            "value": "融合标题和3个热评重新生成一条评论，20字以内，不要带引号，不要解释。"
+            "value": "根据标题和热评的意思，重写一条自然口语化的新评论，20字以内。不要复述原文，不要把几条评论拼在一起，不要带引号，不要解释。"
           },
           {
             "type": "notice",
@@ -478,7 +478,7 @@
       "title": "数据统计",
       "icon": "images/test/statistics.png",
       "type": "statistics",
-      "jsFile": "script/statistics/statistics.js"
+      "jsFile": "src/statistics/statistics.js"
     },
     {
       "title": "分享日志",
