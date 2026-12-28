@@ -72,7 +72,38 @@ let Comment = {
             return v.isEditable();
         }).findOne();
 
-        iptTag.click();
+        if (!iptTag) {
+            iptTag = UiSelector().className('android.widget.TextView').textMatches(/[\s\S]+/).filter(v => {
+                return v.bounds().bottom > Device.height() * 0.95;
+            }).isVisibleToUser(true).findOne();
+            Log.log('iptTag', iptTag);
+
+            //作者仅允许粉丝评论,作者仅允许互关朋友评论,作者仅允许互相关注的人评论
+            if (UiSelector().textContains('作者仅允许').filter(v => {
+                return v.text().indexOf('作者仅允许') == 0;
+            }).isVisibleToUser(true).findOne()) {
+                Log.log('作者仅允许粉丝评论1');
+                return false;
+            }
+            iptTag = iptTag.parent();
+        }
+
+        //作者仅允许粉丝评论,作者仅允许互关朋友评论,作者仅允许互相关注的人评论
+        if (UiSelector().textContains('作者仅允许').filter(v => {
+            return v.text().indexOf('作者仅允许') == 0;
+        }).isVisibleToUser(true).findOne()) {
+            Log.log('作者仅允许粉丝评论2');
+            return false;
+        }
+
+        if (iptTag.isClickable()) {
+            iptTag.click();
+            Log.log('输入框点击成功');
+        } else {
+            Common.click(iptTag);
+            Log.log('输入框不能点击, 使用click 函数点击');
+        }
+
         Common.sleep(1500 + 500 * Math.random());
         iptTag = UiSelector().className('android.widget.EditText').isVisibleToUser(true).filter(v => {
             return v.isEditable();
@@ -144,13 +175,12 @@ let Comment = {
         return true;
     },
     containers: [],
-    getTopComments(limit) {
-        limit = limit || 3;
-        let contains = UiSelector().filter(v => {
-            return (v.className() == 'android.view.ViewGroup' || v.className() == 'android.widget.FrameLayout') && v.desc() && v.children().findOne(Common.id('avatar'));
+    collectVisibleComments(result, seen, limit) {
+        // 一级评论是 FrameLayout，二级评论是 ViewGroup，热评只取一级评论
+        let contains = UiSelector().className('android.widget.FrameLayout').filter(v => {
+            return v.desc() && v.children().findOne(Common.id('avatar'));
         }).isVisibleToUser(true).find();
 
-        let result = [];
         for (let i in contains) {
             this.tag = contains[i];
             let nickname = this.getNickname();
@@ -158,6 +188,12 @@ let Comment = {
             if (!content) {
                 continue;
             }
+            let key = String(nickname || '') + '_' + String(content);
+            if (seen[key] || seen[content]) {
+                continue;
+            }
+            seen[key] = true;
+            seen[content] = true;
             result.push({
                 nickname: nickname || '',
                 content: content,
@@ -165,6 +201,34 @@ let Comment = {
             if (result.length >= limit) {
                 break;
             }
+        }
+        return result;
+    },
+
+    scrollCommentListBack() {
+        let tag = UiSelector().className('androidx.recyclerview.widget.RecyclerView').scrollable(true).isVisibleToUser(true).findOne();
+        if (!tag) {
+            Common.log('评论区回滑失败');
+            return false;
+        }
+        return tag.scrollBackward();
+    },
+
+    getTopComments(limit) {
+        limit = limit || 3;
+        let result = [];
+        let seen = {};
+        this.collectVisibleComments(result, seen, limit);
+        Common.log('第一屏热评数量', result.length);
+        if (result.length < limit) {
+            Common.log('第一屏评论不足3条，滑动一屏继续读取');
+            if (Common.swipeCommentListOp()) {
+                Common.sleep(1500 + 500 * Math.random());
+                this.collectVisibleComments(result, seen, limit);
+                this.scrollCommentListBack();
+                Common.sleep(800 + 400 * Math.random());
+            }
+            Common.log('两屏热评数量', result.length);
         }
         Common.log('读取前几条评论', result.length);
         return result;

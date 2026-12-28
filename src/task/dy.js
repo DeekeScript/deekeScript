@@ -65,14 +65,25 @@ let task = {
         } catch (e) {
             Common.log('读取视频标题失败', e, e.message);
         }
-        return title || fallback || '';
+        return String(title || fallback || '').trim();
+    },
+
+    getVideoCommentCount() {
+        try {
+            return Video.getCommentCount() || 0;
+        } catch (e) {
+            Common.log('读取评论数量失败', e, e.message);
+            return 0;
+        }
     },
 
     buildAiContext(ctx) {
         ctx = ctx || {};
-        ctx.title = ctx.title || ctx.desc || this.getVideoTitle();
-        if (!AiComment.isEnabled()) {
-            return ctx;
+        ctx.title = String(ctx.title || ctx.desc || this.getVideoTitle() || '').trim();
+        if (ctx.commentCount === undefined || ctx.commentCount === null || ctx.commentCount === '') {
+            ctx.commentCount = this.getVideoCommentCount();
+        } else {
+            ctx.commentCount = Number(ctx.commentCount) || 0;
         }
         let tops = [];
         try {
@@ -80,34 +91,58 @@ let task = {
         } catch (e) {
             Common.log('读取前三条评论失败', e, e.message);
         }
-        if (!tops.length) {
-            Common.log('没有读到评论，按标题生成热评');
-            ctx.hotComments = [];
-            return ctx;
-        }
         ctx.hotComments = tops.map((item) => {
             return item.content || '';
         }).filter((text) => {
             return !!text;
         }).slice(0, 3);
+        if (ctx.hotComments.length < 3) {
+            Common.log('两屏评论不足3条，不使用热评', ctx.hotComments.length);
+            ctx.hotComments = [];
+            ctx.hotCommentReady = false;
+            return ctx;
+        }
+        ctx.hotCommentReady = true;
         Common.log('热评标题', ctx.title);
         Common.log('热评参考评论', ctx.hotComments.join(' | '));
         return ctx;
     },
 
-    resolveCommentText(types, contents, ctx) {
+    hasCommentType(types, value) {
         types = types || [];
-        if (types.includes('0')) {
-            if (AiComment.isEnabled()) {
-                let aiMsg = AiComment.generate(this.buildAiContext(ctx || {}));
-                if (aiMsg) {
-                    return aiMsg;
-                }
-                Common.log('AI评论生成失败，改用预设文字评论');
+        let target = String(value);
+        for (let i = 0; i < types.length; i++) {
+            if (String(types[i]) === target) {
+                return true;
             }
+        }
+        return false;
+    },
+
+    pickCheckedText(types, contents, textType) {
+        if (this.hasCommentType(types, textType)) {
             return this.pickText(contents);
         }
         return '';
+    },
+
+    resolveCommentText(types, contents, ctx, useAi) {
+        types = types || [];
+        let textType = useAi ? '1' : '0';
+        if (useAi && this.hasCommentType(types, '0')) {
+            let aiCtx = this.buildAiContext(ctx || {});
+            if (!aiCtx.hotCommentReady) {
+                Common.log('两屏评论不足3条，不使用热评，改用勾选的文字/图片/@');
+                return this.pickCheckedText(types, contents, '1');
+            }
+            let aiMsg = AiComment.generate(aiCtx);
+            if (aiMsg) {
+                return aiMsg;
+            }
+            Common.log('AI评论生成失败，不使用预设文字');
+            return '';
+        }
+        return this.pickCheckedText(types, contents, textType);
     },
 
     dealComment(cfg) {
@@ -124,21 +159,23 @@ let task = {
         Common.log('准备打开评论区');
         let videoTitle = this.getVideoTitle();
         let videoNickname = Dy.getNickname();
-        Video.openComment(!!Video.getCommentCount());
+        let commentCount = this.getVideoCommentCount();
+        Video.openComment(!!commentCount);
         Common.log('评论类型', cfg.commentTypes);
         let msg = this.resolveCommentText(cfg.commentTypes, cfg.commentContents, {
             nickname: videoNickname,
             desc: videoTitle,
             title: videoTitle,
-        });
+            commentCount: commentCount,
+        }, true);
 
         let atName = '';
-        if (cfg.commentTypes.includes('2') && cfg.commentAtNames && cfg.commentAtNames.length > 0) {
+        if (this.hasCommentType(cfg.commentTypes, '3') && cfg.commentAtNames && cfg.commentAtNames.length > 0) {
             atName = cfg.commentAtNames[Math.ceil(0.001 + Math.random() * cfg.commentAtNames.length)];
         }
 
         let img = undefined;
-        if (cfg.commentTypes.includes('1') && cfg.commentImages && cfg.commentImages.length > 0) {
+        if (this.hasCommentType(cfg.commentTypes, '2') && cfg.commentImages && cfg.commentImages.length > 0) {
             //图片评论
             img = cfg.commentImages[Math.floor(Math.random() * cfg.commentImages.length)];
         }
@@ -294,24 +331,26 @@ let task = {
                                 if (cfg.videoCommentRate >= commentRate) {
                                     let videoTitle = this.getVideoTitle();
                                     let videoNickname = Dy.getNickname();
-                                    Video.openComment(!!Video.getCommentCount());
+                                    let commentCount = this.getVideoCommentCount();
+                                    Video.openComment(!!commentCount);
                                     Common.log('开启评论窗口');
                                     let msg = this.resolveCommentText(cfg.videoCommentTypes, cfg.videoCommentContents, {
                                         nickname: videoNickname,
                                         desc: videoTitle,
                                         title: videoTitle,
-                                    });
+                                        commentCount: commentCount,
+                                    }, true);
                                     let atName = cfg.videoCommentAtNames[Math.ceil(0.001 + Math.random() * cfg.videoCommentAtNames.length)];
                                     let img = cfg.videoCommentImages[Math.floor(Math.random() * cfg.videoCommentImages.length)];
                                     if (!msg) {
                                         msg = null;
                                     }
 
-                                    if (!cfg.videoCommentTypes.includes("2")) {
+                                    if (!this.hasCommentType(cfg.videoCommentTypes, '3')) {
                                         atName = null;
                                     }
 
-                                    if (!cfg.videoCommentTypes.includes("1")) {
+                                    if (!this.hasCommentType(cfg.videoCommentTypes, '2')) {
                                         img = null;
                                     }
                                     if (!msg && !img && !atName) {

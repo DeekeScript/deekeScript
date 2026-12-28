@@ -5,8 +5,8 @@
   "head": "images/test/app.png",
   "packageName": "com.tencend.task",
   "settingTopBg": "images/test/setting-top.png",
-  "versionCode": "128",
-  "versionName": "1.2.8",
+  "versionCode": "129",
+  "versionName": "1.2.9",
   "host": "https://home.deeke.top",
   "debug": true,
   "switchSetting": {
@@ -163,9 +163,10 @@
                     "label": "评论形式",
                     "name": "toker_comment_type",
                     "values": [
-                      "0"
+                      "1"
                     ],
                     "children": [
+                      "AI评论",
                       "文字",
                       "图片",
                       "@抖音名字"
@@ -274,9 +275,10 @@
                     "label": "评论形式",
                     "name": "toker_comment_setting_video_comment_type",
                     "values": [
-                      "0"
+                      "1"
                     ],
                     "children": [
+                      "AI评论",
                       "文字",
                       "图片",
                       "@抖音名字"
@@ -436,12 +438,6 @@
       "settingPage": {
         "params": [
           {
-            "type": "switch",
-            "label": "开启AI热评",
-            "name": "setting_ai_hot_comment_switch",
-            "value": false
-          },
-          {
             "type": "text",
             "label": "AI接口地址",
             "name": "setting_ai_comment_url",
@@ -467,7 +463,7 @@
           },
           {
             "type": "notice",
-            "title": "* 开启「AI热评」后，评论作品、首作品评论只要勾选了「文字」，就会自动生成热评，不再使用预设文字。回复评论不走AI热评，仍使用预设文字。AI生成失败时，会回退到预设文字评论。未勾选「文字」时不会调用AI。\n* 生成时会读取视频标题和前三条评论，并按下面格式提交：标题、热评1、热评2、热评3、要求。提示词只需填写要求。如果没有评论，则只根据标题生成。\n* 接口按 OpenAI 兼容格式调用。",
+            "title": "* 请在「评论作品设置」和「意向客户主页留痕设置」的评论形式里勾选「AI评论」。勾选后会按视频标题和前三条评论生成热评。勾选「文字」时使用预设文字评论。使用AI评论时，即使同时勾选了「文字」，也只发AI评论。回复评论不走AI热评，仍使用预设文字。未勾选「AI评论」时不会调用AI。\n* 生成时会读取视频标题和前三条评论，并按下面格式提交：标题、热评1、热评2、热评3、要求。提示词只需填写要求。第一屏不足3条时会再滑动一屏并去重。两屏后仍少于3条时不使用热评，改为使用勾选的文字、图片和@；这些都没勾选时不评论。\n* 接口按 OpenAI 兼容格式调用。",
             "textColor": "#AA0000",
             "textSize": 16
           }

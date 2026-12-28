@@ -1,10 +1,6 @@
 let Common = require('../dy/Common');
 
 let AiComment = {
-    isEnabled() {
-        return !!Storage.getBoolean('setting_ai_hot_comment_switch');
-    },
-
     getConfig() {
         return {
             url: (Storage.get('setting_ai_comment_url') || '').trim(),
