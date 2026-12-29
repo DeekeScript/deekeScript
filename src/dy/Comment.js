@@ -1,16 +1,26 @@
 let Common = require('./Common');
+let CommentNew = require('./CommentNew');
 let Comment = {
     tag: null,
-    getTime() {
+    isNew: false,
+    detectNewLayout() {
+        let tag = Common.id('avatar').isVisibleToUser(true).findOne();
+        this.isNew = !tag;
+        Common.log('评论区布局', this.isNew ? '新版' : '旧版');
+        return this.isNew;
+    },
+    getTime(timeText) {
         let now = new Date();
         let incSecond = 0;
 
-        let timeTag = this.getTimeTag();
-        if (!timeTag) {
-            return 0;
+        let time = timeText;
+        if (!time) {
+            let timeTag = this.getTimeTag();
+            if (!timeTag) {
+                return 0;
+            }
+            time = timeTag.text();
         }
-
-        let time = timeTag.text();
         if (time.indexOf('分钟前') !== -1) {
             incSecond = parseInt(time) * 60;
 
@@ -175,12 +185,12 @@ let Comment = {
         return true;
     },
     containers: [],
-    collectVisibleComments(result, seen, limit) {
-        // 一级评论是 FrameLayout，二级评论是 ViewGroup，热评只取一级评论
+    collectOldVisibleComments() {
         let contains = UiSelector().className('android.widget.FrameLayout').filter(v => {
             return v.desc() && v.children().findOne(Common.id('avatar'));
         }).isVisibleToUser(true).find();
 
+        let items = [];
         for (let i in contains) {
             this.tag = contains[i];
             let nickname = this.getNickname();
@@ -188,14 +198,50 @@ let Comment = {
             if (!content) {
                 continue;
             }
-            let key = String(nickname || '') + '_' + String(content);
+            items.push({
+                nickname: nickname || '',
+                content: content,
+            });
+        }
+        return items;
+    },
+
+    mapNewComments(onlyFirstLevel) {
+        let items = CommentNew.getList(onlyFirstLevel);
+        let result = [];
+        for (let i = 0; i < items.length; i++) {
+            result.push({
+                nickname: items[i].nickname || '',
+                content: items[i].content || '',
+                tag: items[i].container,
+                ip: String(items[i].ip || '').replace(' · ', ''),
+                time: this.getTime(items[i].date),
+                isAuthor: !!(items[i].container && items[i].container.findOne(UiSelector().text('作者'))),
+            });
+        }
+        return result;
+    },
+
+    collectVisibleComments(result, seen, limit) {
+        let items = this.isNew ? this.mapNewComments(true) : this.collectOldVisibleComments();
+        if (!items.length && !this.isNew) {
+            this.isNew = true;
+            items = this.mapNewComments(true);
+        }
+        for (let i = 0; i < items.length; i++) {
+            let nickname = items[i].nickname || '';
+            let content = items[i].content || '';
+            if (!content) {
+                continue;
+            }
+            let key = nickname + '_' + content;
             if (seen[key] || seen[content]) {
                 continue;
             }
             seen[key] = true;
             seen[content] = true;
             result.push({
-                nickname: nickname || '',
+                nickname: nickname,
                 content: content,
             });
             if (result.length >= limit) {
@@ -206,7 +252,7 @@ let Comment = {
     },
 
     scrollCommentListBack() {
-        let tag = UiSelector().className('androidx.recyclerview.widget.RecyclerView').scrollable(true).isVisibleToUser(true).findOne();
+        let tag = Common.commentScrollTag();
         if (!tag) {
             Common.log('评论区回滑失败');
             return false;
@@ -216,6 +262,7 @@ let Comment = {
 
     getTopComments(limit) {
         limit = limit || 3;
+        this.detectNewLayout();
         let result = [];
         let seen = {};
         this.collectVisibleComments(result, seen, limit);
@@ -234,7 +281,7 @@ let Comment = {
         return result;
     },
 
-    getList(type) {
+    expandComments() {
         let moreTag = UiSelector().text('已折叠部分评论').isVisibleToUser(true).findOne();
         if (moreTag) {
             Common.log('点击展开');
@@ -243,70 +290,110 @@ let Comment = {
         }
 
         let secondListTag = UiSelector().descContains('展开').descContains('条回复').isVisibleToUser(true).find();
-        if (secondListTag.length > 0) {
+        if (!secondListTag || secondListTag.length == 0) {
+            secondListTag = UiSelector().textContains('展开').textContains('条回复').isVisibleToUser(true).find();
+        }
+        if (secondListTag && secondListTag.length > 0) {
             Common.log('二级评论数量：', secondListTag.length);
             for (let i in secondListTag) {
-                if (secondListTag[i].parent()) {
-                    secondListTag[i].parent().click();
+                let tag = secondListTag[i].parent() || secondListTag[i];
+                if (tag) {
+                    tag.click();
                     Common.sleep(3000 + Math.random() * 1500);
                 }
             }
         }
+    },
 
-        // let contains = UiSelector().className('android.widget.FrameLayout').filter(v => {
-        //     return v.desc() && v.bounds().width() >= Device.width() - 10;
-        // }).isVisibleToUser(true).find();
-        //一级评论和二级评论
+    pushUniqueComment(contents, data, type) {
+        if (!data.nickname) {
+            Common.log('评论区nickname无');
+            return;
+        }
+        if (this.containers && this.containers.length > 100) {
+            this.containers.shift();
+        }
+        if (this.containers.includes(data.nickname + '_' + data.content + '_' + type)) {
+            Common.log('已存在');
+            return;
+        }
+        contents.push(data);
+        this.containers.push(data.nickname + '_' + data.content + '_' + type);
+    },
+
+    getListOld(type) {
         let contains = UiSelector().filter(v => {
             return (v.className() == 'android.view.ViewGroup' || v.className() == 'android.widget.FrameLayout') && v.desc() && v.children().findOne(Common.id('avatar'));
         }).isVisibleToUser(true).find();
 
         Common.log("数量：", contains.length);
         let contents = [];
-        let data = {};
-
         for (let i in contains) {
-            this.tag = contains[i];//主要给当前方法使用的，比如下面的this.getIp()方法等
-            data = {
+            this.tag = contains[i];
+            let data = {
                 tag: contains[i],
                 nickname: this.getNickname(),
                 content: this.getContent(),
                 isAuthor: this.isAuthor(),
                 ip: this.getIp(),
                 time: this.getTime(),
-            }
-
+            };
             Common.log("评论读取到的数据：", data.nickname, data.content, data.ip, data.time, data.isAuthor);
-            if (data.nickname === false) {
-                Common.log('评论区nickname无');
-                continue;
-            }
+            this.pushUniqueComment(contents, data, type);
+        }
+        return contents;
+    },
 
-            if (this.containers && this.containers.length > 100) {
-                this.containers.shift();
-            }
+    getListNew(type) {
+        let items = this.mapNewComments(false);
+        Common.log('新评论读取数量', items.length);
+        let contents = [];
+        for (let i = 0; i < items.length; i++) {
+            Common.log("评论读取到的数据：", items[i].nickname, items[i].content, items[i].ip, items[i].time, items[i].isAuthor);
+            this.pushUniqueComment(contents, items[i], type);
+        }
+        return contents;
+    },
 
-            if (this.containers.includes(data.nickname + '_' + data.content + '_' + type)) {
-                Common.log('已存在');
-                continue;
-            }
-
-            contents.push(data);
-            this.containers.push(data.nickname + '_' + data.content + '_' + type);
+    getList(type) {
+        this.expandComments();
+        this.detectNewLayout();
+        let contents = this.isNew ? this.getListNew(type) : this.getListOld(type);
+        if (!contents.length && !this.isNew) {
+            this.isNew = true;
+            contents = this.getListNew(type);
+        } else if (!contents.length && this.isNew) {
+            this.isNew = false;
+            contents = this.getListOld(type);
         }
         Common.log('数量2：', contents.length);
         return contents;
     },
 
     getAvatarTag(tag) {
-        if (tag) {
-            return tag.children().findOne(Common.id('avatar'));
+        let root = tag || this.tag;
+        if (!root) {
+            return null;
         }
-        return this.tag.children().findOne(Common.id('avatar'));
+        if (this.isNew) {
+            let avatar = root.findOne(UiSelector().descContains('的头像'));
+            if (avatar) {
+                return avatar;
+            }
+            return root.findOne(UiSelector().clickable(true).filter((v) => {
+                let cls = v.className();
+                return (cls == 'android.widget.Button' || cls == '按钮') && !v.text();
+            }));
+        }
+        return root.children().findOne(Common.id('avatar'));
     },
 
     intoUserPage(data) {
         let headTag = this.getAvatarTag(data.tag);
+        if (!headTag) {
+            Common.log('没有找到评论头像');
+            return false;
+        }
         let res = headTag.click();
         Common.sleep(3000 + 1000 * Math.random());
         return res;
@@ -395,10 +482,17 @@ let Comment = {
      * @returns 
      */
     getZanTag(tag) {
-        if (tag) {
-            return tag.children().findOne(UiSelector().className('android.widget.LinearLayout').descContains('赞'));
+        let root = tag || this.tag;
+        if (!root) {
+            return null;
         }
-        return this.tag.children().findOne(UiSelector().className('android.widget.LinearLayout').descContains('赞'));
+        let zanTag = root.children().findOne(UiSelector().className('android.widget.LinearLayout').descContains('赞'));
+        if (zanTag) {
+            return zanTag;
+        }
+        return root.findOne(UiSelector().className('android.view.View').descContains('赞').filter((v) => {
+            return v.bounds() && v.bounds().left > Device.width() / 2;
+        }));
     },
 
     /**
@@ -446,6 +540,9 @@ let Comment = {
     closeCommentWindow() {
         let closeTag = UiSelector().desc('关闭').isVisibleToUser(true).clickable(true).findOne();
         if (!closeTag) {
+            closeTag = Common.id('back_btn').clickable(true).isVisibleToUser(true).findOne();
+        }
+        if (!closeTag) {
             return false;
         }
         return closeTag.click();
@@ -456,15 +553,15 @@ let Comment = {
      * @returns boolean
      */
     isZan(tag) {
-        if (!tag) {
-            tag = this.getZanTag();
+        let zanTag = this.getZanTag(tag);
+        if (!zanTag && tag && tag.desc) {
+            zanTag = tag;
         }
-
-        if (!tag) {
+        if (!zanTag) {
             return false;
         }
-        Common.log('isZan', tag.desc());
-        return tag.desc().indexOf('已选中') !== -1;
+        Common.log('isZan', zanTag.desc());
+        return String(zanTag.desc() || '').indexOf('已选中') !== -1;
     },
 
     /**

@@ -100,8 +100,26 @@ let Common = {
         return false;
     },
 
+    commentScrollTag() {
+        let tag = UiSelector().className('androidx.recyclerview.widget.RecyclerView').scrollable(true).isVisibleToUser(true).findOne();
+        if (tag) {
+            return tag;
+        }
+        return UiSelector().className('android.view.View').scrollable(true).isVisibleToUser(true).findOne();
+    },
+
     swipeCommentListOp() {
-        return this.swipeSearchUserOp();
+        let tag = this.commentScrollTag();
+        if (!tag) {
+            Common.log('滑动失败');
+            return 0;
+        }
+        if (tag.scrollForward()) {
+            Common.log('滑动成功');
+            return true;
+        }
+        Common.log('滑动到底了');
+        return false;
     },
 
     sleep(time) {
