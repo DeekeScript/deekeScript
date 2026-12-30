@@ -69,53 +69,93 @@ let User = {
     },
 
     isMorePanelOpen() {
-        return !!UiSelector().text('发私信').isVisibleToUser(true).findOne();
-    },
-
-    isChatPage() {
-        return !!UiSelector().desc('发送').isVisibleToUser(true).findOne();
-    },
-
-    isUserHomePage() {
-        if (this.isChatPage() || this.isMorePanelOpen()) {
+        if (!UiSelector().text('发私信').isVisibleToUser(true).findOne()) {
             return false;
         }
+        // 主页上也可能有「发私信」按钮，弹窗里还会同时出现举报/拉黑
+        if (UiSelector().textContains('举报').isVisibleToUser(true).findOne()
+            || UiSelector().textContains('拉黑').isVisibleToUser(true).findOne()
+            || UiSelector().textContains('设置备注').isVisibleToUser(true).findOne()) {
+            return true;
+        }
+        return !this.hasHomeMarkers();
+    },
+
+    hasHomeMarkers() {
         return !!(UiSelector().descContains('复制名字').findOne()
             || UiSelector().descContains('作品').clickable(true).className('androidx.appcompat.app.ActionBar$Tab').isVisibleToUser(true).findOne());
     },
 
-    closeMorePanel() {
-        for (let i = 0; i < 3; i++) {
-            if (!this.isMorePanelOpen()) {
-                return true;
-            }
-            Common.log('关闭私信更多弹窗');
-            Common.back();
-            Common.sleep(500 + 300 * Math.random());
+    isChatPage() {
+        if (this.hasHomeMarkers() || this.isMorePanelOpen()) {
+            return false;
         }
+        if (UiSelector().desc('发送').isVisibleToUser(true).findOne()) {
+            return true;
+        }
+        return !!(UiSelector().desc('更多').isVisibleToUser(true).findOne()
+            || UiSelector().text('更多').isVisibleToUser(true).findOne());
+    },
+
+    isUserHomePage() {
+        return this.hasHomeMarkers() && !this.isMorePanelOpen();
+    },
+
+    closeMorePanel() {
+        if (!this.isMorePanelOpen()) {
+            return true;
+        }
+        Common.log('关闭私信更多弹窗');
+        Common.back();
+        Common.sleep(600 + 300 * Math.random());
         return !this.isMorePanelOpen();
     },
 
     leavePrivatePage() {
-        for (let i = 0; i < 6; i++) {
-            if (this.isUserHomePage()) {
+        let mode = 'fast';
+        try {
+            mode = System.getAccessibilityMode() || 'fast';
+        } catch (e) {
+        }
+        try {
+            System.setAccessibilityMode('!fast');
+        } catch (e) {
+        }
+        try {
+            try {
+                KeyBoards.hide();
+            } catch (e) {
+            }
+            Common.sleep(300);
+
+            if (this.isChatPage()) {
+                Common.log('离开私信聊天页');
+                Common.back();
+                Common.sleep(700 + 300 * Math.random());
+            }
+
+            if (this.isMorePanelOpen()) {
+                this.closeMorePanel();
+            }
+
+            if (!this.hasHomeMarkers() && !this.isMorePanelOpen()) {
+                Common.log('未看到用户主页，再返回一次');
+                Common.back();
+                Common.sleep(700 + 300 * Math.random());
+            }
+
+            if (this.hasHomeMarkers()) {
                 Common.log('已回到用户主页');
                 return true;
             }
-            if (this.isMorePanelOpen()) {
-                Common.log('关闭私信更多弹窗');
-            } else if (this.isChatPage()) {
-                Common.log('离开私信聊天页');
+            Common.log('离开私信页失败');
+            return false;
+        } finally {
+            try {
+                System.setAccessibilityMode(mode === '!fast' ? '!fast' : 'fast');
+            } catch (e) {
             }
-            Common.back();
-            Common.sleep(600 + 300 * Math.random());
         }
-        if (this.isUserHomePage()) {
-            Common.log('已回到用户主页');
-            return true;
-        }
-        Common.log('离开私信页失败');
-        return false;
     },
 
     privateMsg(types, msg) {

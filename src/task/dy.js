@@ -377,9 +377,12 @@ let task = {
                             User.backHome();
                         }
 
-                        Common.back();
+                        System.setAccessibilityMode('!fast');
+                        if (User.hasHomeMarkers()) {
+                            Common.back();
+                            System.sleep(1000);
+                        }
                         System.setAccessibilityMode('fast');
-                        System.sleep(1000);
                         if (UiSelector().descContains('复制名字').findOne()) {
                             Common.back();
                             Log.log('在用户页面-，返回');

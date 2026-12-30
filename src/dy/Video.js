@@ -32,20 +32,21 @@ let Video = {
     getWorksTag() {
         let baseMode = System.getAccessibilityMode();
         Common.log('baseMode', baseMode);
+        System.setAccessibilityMode('!fast');
 
         let workTag = UiSelector().descContains('作品').clickable(true).className('androidx.appcompat.app.ActionBar$Tab').isVisibleToUser(true).findOne();
         if (!workTag) {
+            System.setAccessibilityMode(baseMode === '!fast' ? '!fast' : 'fast');
             return [{
                 text: () => '0',
             }, null];
         }
-        System.setAccessibilityMode('!fast');
 
         let numTag = UiSelector().className('android.widget.TextView').textMatches(/\d+/).filter(v => {
             return v.bounds().top >= workTag.bounds().top && v.bounds().bottom <= workTag.bounds().bottom && v.bounds().left >= workTag.bounds().left && v.bounds().right <= workTag.bounds().right;
         }).findOne();
 
-        System.setAccessibilityMode(baseMode);
+        System.setAccessibilityMode(baseMode === '!fast' ? '!fast' : 'fast');
         if (!numTag) {
             return [{
                 text: () => '0',
