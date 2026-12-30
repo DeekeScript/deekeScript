@@ -5,8 +5,8 @@
   "head": "images/test/app.png",
   "packageName": "com.tencend.task",
   "settingTopBg": "images/test/setting-top.png",
-  "versionCode": "130",
-  "versionName": "1.3.0",
+  "versionCode": "131",
+  "versionName": "1.3.1",
   "host": "https://home.deeke.top",
   "debug": true,
   "switchSetting": {
@@ -464,6 +464,38 @@
           {
             "type": "notice",
             "title": "* 请在「评论作品设置」和「意向客户主页留痕设置」的评论形式里勾选「AI评论」。勾选后会按视频标题和前三条评论生成热评。勾选「文字」时使用预设文字评论。使用AI评论时，即使同时勾选了「文字」，也只发AI评论。回复评论不走AI热评，仍使用预设文字。未勾选「AI评论」时不会调用AI。\n* 生成时会读取视频标题和前三条评论，并按下面格式提交：标题、热评1、热评2、热评3、要求。提示词只需填写要求。第一屏不足3条时会再滑动一屏并去重。两屏后仍少于3条时不使用热评，改为使用勾选的文字、图片和@；这些都没勾选时不评论。\n* 接口按 OpenAI 兼容格式调用。",
+            "textColor": "#AA0000",
+            "textSize": 16
+          }
+        ]
+      },
+      "hidden": false
+    },
+    {
+      "title": "输入设置",
+      "icon": "images/test/keyboard.png",
+      "type": "settingService",
+      "settingPage": {
+        "params": [
+          {
+            "type": "radio",
+            "label": "输入方式",
+            "name": "setting_input_mode",
+            "value": "0",
+            "options": [
+              {
+                "label": "应用输入法",
+                "value": "0"
+              },
+              {
+                "label": "Hid",
+                "value": "1"
+              }
+            ]
+          },
+          {
+            "type": "notice",
+            "title": "* 默认使用应用输入法，系统中的名称是当前应用名称加「输入法」。运行智能截流前会检查输入法是否已启用并设为默认。\n* 选择 Hid 后，运行智能截流前会检查蓝牙是否开启、Hid 设备是否已连接。\n* 私信输入框被隐藏时，会点击输入栏再通过所选方式粘贴或输入文字。",
             "textColor": "#AA0000",
             "textSize": 16
           }

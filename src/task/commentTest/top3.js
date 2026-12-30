@@ -1,0 +1,1 @@
+require('../commentTestLib').testTop3();

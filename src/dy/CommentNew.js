@@ -50,7 +50,7 @@ let CommentNew = {
             return tmp;
         }
 
-        if (text == '首评' && childs.length > index + 2 && String(childs[index + 2].text() || '').indexOf(' · ') == 0) {
+        if (text == '首评' || text.indexOf('展开') == 0) {
             return this.streamComment(childs, ++index);
         }
 
@@ -59,7 +59,8 @@ let CommentNew = {
     },
 
     collectChildTexts(container) {
-        let found = container.children().find(UiSelector().filter((v) => {
+        // 评论文本在头像容器内部，不能只用 children()，否则只能拿到昵称/时间/IP，读不到正文
+        let found = container.find(UiSelector().filter((v) => {
             let cls = v.className();
             let text = v.text();
             if (!text) {
@@ -95,9 +96,9 @@ let CommentNew = {
      * @returns {{nickname:string,content?:string,date:string,ip:string,container:UiObject}[]}
      */
     getList(onlyFirstLevel) {
+        // 带图评论可见部分往往只有头像、昵称、正文 3 个子节点，时间/IP 被图片顶出屏幕
         let contains = UiSelector().className('android.view.View').filter((v) => {
-            return v.getChildCount() > 3
-                && v.parent()
+            return v.parent()
                 && v.parent().className() == 'android.view.View'
                 && !!v.children().findOne(UiSelector().descContains('的头像'));
         }).isVisibleToUser(true).find();
@@ -112,7 +113,7 @@ let CommentNew = {
             this.currentComment = {};
             let data = this.streamComment(childs, 0);
             data.container = contains[i];
-            if (!data.nickname || !data.date || !data.ip) {
+            if (!data.nickname || !data.content) {
                 continue;
             }
             contents.push(data);

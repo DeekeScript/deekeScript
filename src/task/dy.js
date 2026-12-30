@@ -5,6 +5,7 @@ let User = require('../dy/User');
 let Dy = require('../dy/Dy');
 let Statistics = require('../statistics/statistics');
 let AiComment = require('../service/aiComment');
+let Input = require('../service/input');
 
 let task = {
     log() {
@@ -34,9 +35,14 @@ let task = {
             Common.log('无障碍弹窗失败', e, e.message);
         }
         if (openSetting) {
+            Input.bringHostToFront();
             this.openAccessibilitySetting();
         }
         System.exit();
+    },
+
+    ensureInput() {
+        Input.ensureAtTaskStart();
     },
 
     openAccessibilitySetting() {
@@ -974,6 +980,7 @@ let config = {
 let operatedVideoCount = 0;
 task.log();
 task.ensureAccessibility();
+task.ensureInput();
 while (true) {
     task.ensureAccessibility();
     try {

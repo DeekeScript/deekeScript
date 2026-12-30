@@ -1,4 +1,5 @@
 let Common = require('./Common');
+let Input = require('../service/input');
 let User = {
     getGender() {
         if (UiSelector().className('android.widget.TextView').isVisibleToUser(true).textContains('男').findOne()) {
@@ -67,40 +68,86 @@ let User = {
         return res;
     },
 
+    isMorePanelOpen() {
+        return !!UiSelector().text('发私信').isVisibleToUser(true).findOne();
+    },
+
+    isChatPage() {
+        return !!UiSelector().desc('发送').isVisibleToUser(true).findOne();
+    },
+
+    isUserHomePage() {
+        if (this.isChatPage() || this.isMorePanelOpen()) {
+            return false;
+        }
+        return !!(UiSelector().descContains('复制名字').findOne()
+            || UiSelector().descContains('作品').clickable(true).className('androidx.appcompat.app.ActionBar$Tab').isVisibleToUser(true).findOne());
+    },
+
+    closeMorePanel() {
+        for (let i = 0; i < 3; i++) {
+            if (!this.isMorePanelOpen()) {
+                return true;
+            }
+            Common.log('关闭私信更多弹窗');
+            Common.back();
+            Common.sleep(500 + 300 * Math.random());
+        }
+        return !this.isMorePanelOpen();
+    },
+
+    leavePrivatePage() {
+        for (let i = 0; i < 6; i++) {
+            if (this.isUserHomePage()) {
+                Common.log('已回到用户主页');
+                return true;
+            }
+            if (this.isMorePanelOpen()) {
+                Common.log('关闭私信更多弹窗');
+            } else if (this.isChatPage()) {
+                Common.log('离开私信聊天页');
+            }
+            Common.back();
+            Common.sleep(600 + 300 * Math.random());
+        }
+        if (this.isUserHomePage()) {
+            Common.log('已回到用户主页');
+            return true;
+        }
+        Common.log('离开私信页失败');
+        return false;
+    },
+
     privateMsg(types, msg) {
         if (!this.intoPrivatePage()) {
+            this.closeMorePanel();
             return false;
         }
 
         if (!msg) {
             Common.log('没有内容');
+            this.leavePrivatePage();
             return false;
         }
 
         try {
-            let textTag = null;
-            let retryCount = 0;
-            let maxRetries = 3;
-
-            while (retryCount < maxRetries && !textTag) {
-                textTag = UiSelector().className('android.widget.EditText').filter(v => {
-                    return v.isEditable();
-                }).isVisibleToUser(true).findOne();
-
-                if (!textTag) {
-                    retryCount++;
-                    Common.log('找不到发私信输入框，重试第' + retryCount + '次');
-                    if (retryCount < maxRetries) {
-                        Common.sleep(1000 + 500 * Math.random());
-                    }
+            let clicked = false;
+            for (let i = 0; i < 3; i++) {
+                if (Input.clickHiddenInput()) {
+                    clicked = true;
+                    break;
                 }
+                Common.log('找不到私信输入栏，重试第' + (i + 1) + '次');
+                Common.sleep(1000 + 500 * Math.random());
             }
-
-            if (!textTag) {
-                throw new Error('找不到发私信输入框');
+            if (!clicked) {
+                throw new Error('找不到私信输入栏');
             }
+            Common.sleep(800 + 500 * Math.random());
 
-            textTag.setText(msg);
+            if (!Input.typeText(msg)) {
+                throw new Error('私信内容输入失败');
+            }
             Common.sleep(500 + 500 * Math.random());
 
             // if (types.includes('1') && photo) {
@@ -118,12 +165,13 @@ let User = {
             }
 
             Common.sleep(2000);
-            Common.back(2);
+            this.leavePrivatePage();
             Common.sleep(500 + 500 * Math.random());
             Common.log("私信发送完成");
             return true;
         } catch (e) {
             Common.log('私信发送异常:', e.message);
+            this.leavePrivatePage();
         }
         return false;
     },
