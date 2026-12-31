@@ -201,6 +201,7 @@ let Comment = {
             items.push({
                 nickname: nickname || '',
                 content: content,
+                isSelf: this.isSelf(contains[i]),
             });
         }
         return items;
@@ -217,6 +218,7 @@ let Comment = {
                 ip: String(items[i].ip || '').replace(' · ', ''),
                 time: this.getTime(items[i].date),
                 isAuthor: !!(items[i].container && items[i].container.findOne(UiSelector().text('作者'))),
+                isSelf: this.isSelf(items[i].container),
             });
         }
         return result;
@@ -231,7 +233,7 @@ let Comment = {
         for (let i = 0; i < items.length; i++) {
             let nickname = items[i].nickname || '';
             let content = items[i].content || '';
-            if (!content) {
+            if (!content || items[i].isSelf) {
                 continue;
             }
             let key = nickname + '_' + content;
@@ -335,10 +337,11 @@ let Comment = {
                 nickname: this.getNickname(),
                 content: this.getContent(),
                 isAuthor: this.isAuthor(),
+                isSelf: this.isSelf(),
                 ip: this.getIp(),
                 time: this.getTime(),
             };
-            Common.log("评论读取到的数据：", data.nickname, data.content, data.ip, data.time, data.isAuthor);
+            Common.log("评论读取到的数据：", data.nickname, data.content, data.ip, data.time, data.isAuthor, data.isSelf);
             this.pushUniqueComment(contents, data, type);
         }
         return contents;
@@ -349,7 +352,7 @@ let Comment = {
         Common.log('新评论读取数量', items.length);
         let contents = [];
         for (let i = 0; i < items.length; i++) {
-            Common.log("评论读取到的数据：", items[i].nickname, items[i].content, items[i].ip, items[i].time, items[i].isAuthor);
+            Common.log("评论读取到的数据：", items[i].nickname, items[i].content, items[i].ip, items[i].time, items[i].isAuthor, items[i].isSelf);
             this.pushUniqueComment(contents, items[i], type);
         }
         return contents;
@@ -501,6 +504,36 @@ let Comment = {
      */
     isAuthor() {
         return this.tag.children().findOne(UiSelector().text('作者')) ? true : false;
+    },
+
+    /**
+     * 当前账号自己的评论，昵称旁边会有「我」标记
+     * @param {UiObject} [tag]
+     * @returns {boolean}
+     */
+    isSelf(tag) {
+        let root = tag || this.tag;
+        if (!root) {
+            return false;
+        }
+        let me = root.findOne(UiSelector().text('我'));
+        if (!me) {
+            return false;
+        }
+        let nick = root.findOne(UiSelector().filter((v) => {
+            let text = v.text();
+            if (!text || text == '我' || text == '回复' || text == '作者') {
+                return false;
+            }
+            let cls = v.className();
+            return v.isClickable() && (cls == 'android.widget.Button' || cls == 'android.widget.TextView' || cls == '按钮');
+        }));
+        let mb = me.bounds();
+        if (!nick) {
+            return mb.top <= root.bounds().top + Math.max(80, root.bounds().height() * 0.4);
+        }
+        let nb = nick.bounds();
+        return mb.centerY() >= nb.top - 10 && mb.centerY() <= nb.bottom + 20 && mb.left >= nb.left;
     },
 
     /**

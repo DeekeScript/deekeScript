@@ -50,7 +50,7 @@ let CommentNew = {
             return tmp;
         }
 
-        if (text == '首评' || text.indexOf('展开') == 0) {
+        if (text == '首评' || text == '我' || text == '作者' || text.indexOf('展开') == 0) {
             return this.streamComment(childs, ++index);
         }
 

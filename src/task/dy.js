@@ -201,9 +201,7 @@ let task = {
     },
 
     //cfg是指对评论用户的相关操作
-    dealComments(nickname, cfg, backCfg, firstContinue, count) {
-        let a = firstContinue;
-        let b = firstContinue;
+    dealComments(nickname, cfg, backCfg, count) {
         if (cfg && backCfg) {
             count *= 2;
         }
@@ -220,9 +218,8 @@ let task = {
                     }
 
                     try {
-                        if (a) {
-                            a = false;
-                            Common.log('自己，不处理');
+                        if (comments[k]['isSelf']) {
+                            Common.log('当前账号评论，跳过', comments[k].nickname);
                             continue;
                         }
                         if (comments[k]['isAuthor']) {
@@ -247,7 +244,11 @@ let task = {
                         }
 
                         if (Storage.getBoolean('task_dy_toker_comment_' + nickname + '_' + comments[k].nickname)) {
-                            Common.log('重复');
+                            Common.log('重复', comments[k].nickname);
+                            try {
+                                FloatDialogs.toast('重复用户，已跳过：' + comments[k].nickname);
+                            } catch (e) {
+                            }
                             continue;
                         }
 
@@ -411,9 +412,8 @@ let task = {
                         break;
                     }
                     try {
-                        if (b) {
-                            b = false;
-                            Common.log('自己，不处理');
+                        if (comments[k]['isSelf']) {
+                            Common.log('当前账号评论，跳过', comments[k].nickname);
                             continue;
                         }
 
@@ -437,7 +437,11 @@ let task = {
 
                         Common.log('125');
                         if (Storage.getBoolean('task_dy_toker_comment_back_' + nickname + '_' + comments[k].nickname)) {
-                            Common.log('重复');
+                            Common.log('重复', comments[k].nickname);
+                            try {
+                                FloatDialogs.toast('重复用户，已跳过：' + comments[k].nickname);
+                            } catch (e) {
+                            }
                             continue;
                         }
 
@@ -670,10 +674,9 @@ let task = {
         }
 
         Common.log('开始操作视频评论区');
-        let first = false;
         if (config.comment) {
             System.sleep(1500);
-            first = this.dealComment(config.comment);
+            this.dealComment(config.comment);
         }
 
         if (config.commentUser || config.backComment) {
@@ -682,7 +685,7 @@ let task = {
                 Video.openComment(!!Video.getCommentCount());
             }
 
-            this.dealComments(nickname, config.commentUser, config.backComment, first, config.count);
+            this.dealComments(nickname, config.commentUser, config.backComment, config.count);
         }
 
         Comment.closeCommentWindow();
