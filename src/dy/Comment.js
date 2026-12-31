@@ -217,7 +217,7 @@ let Comment = {
                 tag: items[i].container,
                 ip: String(items[i].ip || '').replace(' · ', ''),
                 time: this.getTime(items[i].date),
-                isAuthor: !!(items[i].container && items[i].container.findOne(UiSelector().text('作者'))),
+                isAuthor: this.isAuthor(items[i].container),
                 isSelf: this.isSelf(items[i].container),
             });
         }
@@ -233,7 +233,7 @@ let Comment = {
         for (let i = 0; i < items.length; i++) {
             let nickname = items[i].nickname || '';
             let content = items[i].content || '';
-            if (!content || items[i].isSelf) {
+            if (!content || items[i].isSelf || this.isSelfComment(items[i])) {
                 continue;
             }
             let key = nickname + '_' + content;
@@ -359,18 +359,34 @@ let Comment = {
     },
 
     getList(type) {
-        this.expandComments();
-        this.detectNewLayout();
-        let contents = this.isNew ? this.getListNew(type) : this.getListOld(type);
-        if (!contents.length && !this.isNew) {
-            this.isNew = true;
-            contents = this.getListNew(type);
-        } else if (!contents.length && this.isNew) {
-            this.isNew = false;
-            contents = this.getListOld(type);
+        let quick = true;
+        try {
+            quick = !!System.isAccessibilityQuick();
+        } catch (e) {
         }
-        Common.log('数量2：', contents.length);
-        return contents;
+        try {
+            System.setAccessibilityMode('!fast');
+        } catch (e) {
+        }
+        try {
+            this.expandComments();
+            this.detectNewLayout();
+            let contents = this.isNew ? this.getListNew(type) : this.getListOld(type);
+            if (!contents.length && !this.isNew) {
+                this.isNew = true;
+                contents = this.getListNew(type);
+            } else if (!contents.length && this.isNew) {
+                this.isNew = false;
+                contents = this.getListOld(type);
+            }
+            Common.log('数量2：', contents.length);
+            return contents;
+        } finally {
+            try {
+                System.setAccessibilityMode(quick ? 'fast' : '!fast');
+            } catch (e) {
+            }
+        }
     },
 
     getAvatarTag(tag) {
@@ -499,15 +515,51 @@ let Comment = {
     },
 
     /**
-     * 是否是作者
-     * @returns boolean
+     * 是否是作者评论，昵称旁边会有「作者」标记
+     * @param {UiObject} [tag]
+     * @returns {boolean}
      */
-    isAuthor() {
-        return this.tag.children().findOne(UiSelector().text('作者')) ? true : false;
+    isAuthor(tag) {
+        let root = tag || this.tag;
+        if (!root) {
+            return false;
+        }
+        let author = root.findOne(UiSelector().text('作者'));
+        if (!author) {
+            return false;
+        }
+        let nick = root.findOne(UiSelector().filter((v) => {
+            let text = v.text();
+            if (!text || text == '我' || text == '我的' || text == '回复' || text == '作者') {
+                return false;
+            }
+            let cls = v.className();
+            return v.isClickable() && (cls == 'android.widget.Button' || cls == 'android.widget.TextView' || cls == '按钮');
+        }));
+        let ab = author.bounds();
+        if (!nick) {
+            return ab.top <= root.bounds().top + Math.max(80, root.bounds().height() * 0.4);
+        }
+        let nb = nick.bounds();
+        return ab.centerY() >= nb.top - 10 && ab.centerY() <= nb.bottom + 20 && ab.left >= nb.left;
     },
 
     /**
-     * 当前账号自己的评论，昵称旁边会有「我」标记
+     * @param {{tag?:UiObject, isAuthor?:boolean}} data
+     * @returns {boolean}
+     */
+    isAuthorComment(data) {
+        if (!data) {
+            return false;
+        }
+        if (data.isAuthor) {
+            return true;
+        }
+        return !!(data.tag && this.isAuthor(data.tag));
+    },
+
+    /**
+     * 当前账号自己的评论，昵称旁边会有「我」或「我的」标记
      * @param {UiObject} [tag]
      * @returns {boolean}
      */
@@ -516,13 +568,19 @@ let Comment = {
         if (!root) {
             return false;
         }
-        let me = root.findOne(UiSelector().text('我'));
+        let me = root.findOne(UiSelector().text('我')) || root.findOne(UiSelector().text('我的'));
+        if (!me) {
+            me = root.findOne(UiSelector().textContains('我的').filter((v) => {
+                let text = String(v.text() || '');
+                return text == '我的' || text.indexOf('我的') == 0;
+            }));
+        }
         if (!me) {
             return false;
         }
         let nick = root.findOne(UiSelector().filter((v) => {
             let text = v.text();
-            if (!text || text == '我' || text == '回复' || text == '作者') {
+            if (!text || text == '我' || text == '我的' || text == '回复' || text == '作者') {
                 return false;
             }
             let cls = v.className();
@@ -534,6 +592,26 @@ let Comment = {
         }
         let nb = nick.bounds();
         return mb.centerY() >= nb.top - 10 && mb.centerY() <= nb.bottom + 20 && mb.left >= nb.left;
+    },
+
+    /**
+     * 回复时跳过自己的评论：带「我 / 我的」标记，或昵称、内容含「我的」
+     * @param {{nickname?:string, content?:string, tag?:UiObject, isSelf?:boolean}} data
+     * @returns {boolean}
+     */
+    isSelfComment(data) {
+        if (!data) {
+            return false;
+        }
+        if (data.isSelf) {
+            return true;
+        }
+        if (data.tag && this.isSelf(data.tag)) {
+            return true;
+        }
+        let nickname = String(data.nickname || '');
+        let content = String(data.content || '');
+        return nickname.indexOf('我的') !== -1 || content.indexOf('我的') !== -1;
     },
 
     /**

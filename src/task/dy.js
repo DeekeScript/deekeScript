@@ -64,6 +64,14 @@ let task = {
         return contents[Math.floor(Math.random() * contents.length)];
     },
 
+    skipTip(msg) {
+        Common.log(msg);
+        try {
+            FloatDialogs.toast(msg);
+        } catch (e) {
+        }
+    },
+
     getVideoTitle(fallback) {
         let title = '';
         try {
@@ -153,12 +161,12 @@ let task = {
 
     dealComment(cfg) {
         if (cfg.commentRate < Math.random()) {
-            Common.log('评论概率不达标，跳过评论');
+            this.skipTip('评论概率不达标，跳过评论');
             return;
         }
 
         if (cfg.commentTypes.length == 0) {
-            Common.log('没有评论内容，跳过评论');
+            this.skipTip('没有评论内容，跳过评论');
             return;
         }
 
@@ -187,7 +195,7 @@ let task = {
         }
 
         if (!msg && !img && !atName) {
-            Common.log('评论内容和图片均为空，跳过评论');
+            this.skipTip('评论内容和图片均为空，跳过评论');
             Common.back();
             System.sleep(1000 + Math.random() * 500);
             return;
@@ -218,37 +226,36 @@ let task = {
                     }
 
                     try {
-                        if (comments[k]['isSelf']) {
-                            Common.log('当前账号评论，跳过', comments[k].nickname);
+                        if (Comment.isSelfComment(comments[k])) {
+                            this.skipTip('当前账号评论，跳过：' + comments[k].nickname);
                             continue;
                         }
-                        if (comments[k]['isAuthor']) {
-                            Common.log('作者本人评论，跳过');
+                        if (Comment.isAuthorComment(comments[k])) {
+                            this.skipTip('作者本人评论，跳过：' + comments[k].nickname);
                             continue;
                         }
 
                         if (cfg.keywords && (!comments[k]['content'] || !Common.contains(comments[k]['content'], cfg.keywords))) {
+                            this.skipTip('关键词不匹配，跳过：' + comments[k].nickname);
                             Common.log('数据不包含关键词：', comments[k]['content'], cfg.keywords);
                             continue;
                         }
 
                         if (cfg.ip && comments[k].ip && !Common.contains(comments[k].ip, cfg.ip)) {
+                            this.skipTip('IP不匹配，跳过：' + comments[k].nickname);
                             Common.log('IP不匹配', comments[k].ip, cfg.ip);
                             continue;
                         }
 
                         //评论时间处理
                         if (cfg.minDay && comments[k].time / 86400 > cfg.minDay) {
+                            this.skipTip('评论超时，跳过：' + comments[k].nickname);
                             Common.log('时间不匹配', comments[k].time / 86400, cfg.minDay);
                             continue;
                         }
 
                         if (Storage.getBoolean('task_dy_toker_comment_' + nickname + '_' + comments[k].nickname)) {
-                            Common.log('重复', comments[k].nickname);
-                            try {
-                                FloatDialogs.toast('重复用户，已跳过：' + comments[k].nickname);
-                            } catch (e) {
-                            }
+                            this.skipTip('重复用户，已跳过：' + comments[k].nickname);
                             continue;
                         }
 
@@ -265,7 +272,7 @@ let task = {
                         if (User.isPrivate()) {
                             Common.back();
                             System.sleep(1500);
-                            Common.log('私密账号');
+                            this.skipTip('私密账号，跳过：' + comments[k].nickname);
                             continue;
                         }
 
@@ -274,7 +281,7 @@ let task = {
                         Common.log('加入性别', comments[k].nickname, gender);
 
                         if (cfg.gender && !Common.contains(gender, cfg.gender)) {
-                            Common.log('性别不匹配');
+                            this.skipTip('性别不匹配，跳过：' + comments[k].nickname);
                             Common.back();
                             System.sleep(1500);
                             continue;
@@ -288,7 +295,7 @@ let task = {
                         Common.log('频率', cfg);
                         if (privateRate > cfg.privateRate && focusRate > cfg.focusRate &&
                             zanRate > cfg.videoZanRate && commentRate > cfg.videoCommentRate) {
-                            Common.log('全部概率不匹配，跳过用户操作');
+                            this.skipTip('概率不匹配，跳过：' + comments[k].nickname);
                             Common.back();
                             System.sleep(2000);
                             continue;
@@ -317,7 +324,7 @@ let task = {
                         }
 
                         if (cfg.videoZanRate < zanRate && cfg.videoCommentRate < commentRate) {
-                            Common.log('视频点赞和评论概率均不匹配，跳过视频操作');
+                            this.skipTip('作品互动概率不匹配，跳过：' + comments[k].nickname);
                             Common.back();
                             System.sleep(2000);
                             continue;
@@ -361,7 +368,7 @@ let task = {
                                         img = null;
                                     }
                                     if (!msg && !img && !atName) {
-                                        Common.log('评论内容和图片均为空，跳过评论');
+                                        this.skipTip('作品评论内容为空，跳过：' + comments[k].nickname);
                                         Common.back();
                                     } else if (Comment.commentMsg(msg, atName, img)) {///////////////////////////////////操作  评论视频
                                         Statistics.comment();
@@ -412,18 +419,24 @@ let task = {
                         break;
                     }
                     try {
-                        if (comments[k]['isSelf']) {
-                            Common.log('当前账号评论，跳过', comments[k].nickname);
+                        if (Comment.isSelfComment(comments[k])) {
+                            this.skipTip('当前账号评论，跳过回复：' + comments[k].nickname);
+                            continue;
+                        }
+                        if (Comment.isAuthorComment(comments[k])) {
+                            this.skipTip('作者本人评论，跳过回复：' + comments[k].nickname);
                             continue;
                         }
 
                         if (backCfg.keywords && (!comments[k]['content'] || !Common.contains(comments[k]['content'], backCfg.keywords))) {
+                            this.skipTip('回复关键词不匹配，跳过：' + comments[k].nickname);
                             Common.log('数据：', comments[k]['content'], backCfg.keywords);
                             continue;
                         }
 
                         Common.log('123');
                         if (backCfg.ip && comments[k].ip && !Common.contains(comments[k].ip, backCfg.ip)) {
+                            this.skipTip('回复IP不匹配，跳过：' + comments[k].nickname);
                             Common.log('IP不匹配', comments[k].ip, backCfg.ip);
                             continue;
                         }
@@ -431,17 +444,14 @@ let task = {
                         Common.log('124');
                         //评论时间处理
                         if (backCfg.minDay && comments[k].time / 86400 > backCfg.minDay) {
+                            this.skipTip('回复评论超时，跳过：' + comments[k].nickname);
                             Common.log('时间不匹配', comments[k].time / 86400, backCfg.minDay);
                             continue;
                         }
 
                         Common.log('125');
                         if (Storage.getBoolean('task_dy_toker_comment_back_' + nickname + '_' + comments[k].nickname)) {
-                            Common.log('重复', comments[k].nickname);
-                            try {
-                                FloatDialogs.toast('重复用户，已跳过：' + comments[k].nickname);
-                            } catch (e) {
-                            }
+                            this.skipTip('重复用户，已跳过回复：' + comments[k].nickname);
                             continue;
                         }
 
@@ -470,7 +480,16 @@ let task = {
                         }
                         Common.log('性别选项：', gender);
                         if (backCfg.gender && !backCfg.gender.includes(gender)) {
-                            Common.log('性别不匹配', comments[k].gender, backCfg.gender);
+                            this.skipTip('回复性别不匹配，跳过：' + comments[k].nickname);
+                            continue;
+                        }
+
+                        if (Comment.isSelfComment(comments[k]) || Comment.isSelf(comments[k].tag)) {
+                            this.skipTip('当前账号评论，跳过回复：' + comments[k].nickname);
+                            continue;
+                        }
+                        if (Comment.isAuthorComment(comments[k]) || Comment.isAuthor(comments[k].tag)) {
+                            this.skipTip('作者本人评论，跳过回复：' + comments[k].nickname);
                             continue;
                         }
 
@@ -482,7 +501,7 @@ let task = {
                         }
 
                         if (backCfg.commentRate >= Math.random()) {
-                            let backTag = comments[k].tag.children().findOne(UiSelector().text('回复'));
+                            let backTag = comments[k].tag.findOne(UiSelector().text('回复')) || comments[k].tag.children().findOne(UiSelector().text('回复'));
                             Common.log('backTag', backTag);
                             if (backTag) {
                                 backTag.click();
@@ -507,7 +526,7 @@ let task = {
                                 }
 
                                 if (!msg && !img && !atName) {
-                                    Common.log('回复内容和图片均为空，跳过回复');
+                                    this.skipTip('回复内容为空，跳过：' + comments[k].nickname);
                                     Common.back();
                                 } else if (Comment.commentMsg(msg, atName, img)) {///////////////////////////////////操作  回复评论
                                     Statistics.comment();
@@ -516,7 +535,7 @@ let task = {
                                 System.sleep(1000);
                             }
                         } else {
-                            Common.log('不处理回复');
+                            this.skipTip('回复概率不达标，跳过：' + comments[k].nickname);
                         }
                     } catch (e) {
                         Common.log('处理回复评论异常了', e);
@@ -553,7 +572,7 @@ let task = {
                     if (!ipTag || !config.user.ip.includes(ipTag.text().replace('IP：', ''))) {
                         Common.back(1);
                         Common.sleep(2000);
-                        Common.log('没有IP，或者IP不匹配');
+                        this.skipTip('博主IP不匹配，跳过');
                         return;
                     }
                 }
@@ -571,7 +590,7 @@ let task = {
                     if (!config.user.gender.includes(gender)) {
                         Common.back(1);
                         Common.sleep(2000);
-                        Common.log('性别不匹配');
+                        this.skipTip('博主性别不匹配，跳过');
                         return;
                     }
                 }
@@ -613,7 +632,7 @@ let task = {
     dealVideo(config) {
         Common.log('开始处理视频');
         if (Video.isLiving()) {
-            Common.log('正在直播，跳过');
+            this.skipTip('正在直播，跳过');
             return;
         }
 
@@ -626,15 +645,18 @@ let task = {
         let ip = Dy.getIp();
         Common.log('ip', ip);
         let alert = false;
+        let skipReason = '';
         if (config.videoIp) {
             if (!ip) {
                 Common.log('不在指定IP范围，跳过操作视频', ip);
                 alert = true;
+                skipReason = '作品IP不匹配，跳过';
             }
 
             if (!Common.contains(ip, config.videoIp)) {
                 Common.log('不在指定IP范围，跳过操作视频', ip);
                 alert = true;
+                skipReason = '作品IP不匹配，跳过：' + ip;
             }
         }
 
@@ -644,6 +666,7 @@ let task = {
             if (!desc || !Common.contains(desc, config.videoKeywords)) {
                 if (!ip || !Common.contains(ip, config.videoKeywords)) {
                     alert = true;
+                    skipReason = '作品关键词不匹配，跳过';
                 }
             }
         }
@@ -660,7 +683,7 @@ let task = {
             });
 
             if (nextVideo) {
-                Common.log('跳过操作视频');
+                this.skipTip(skipReason || '作品条件不匹配，跳过');
                 return;
             }
         } else {
