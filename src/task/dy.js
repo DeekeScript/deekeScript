@@ -215,12 +215,17 @@ let task = {
 
         Common.log('count', count, '留痕', userCount, '回复', backCount);
         let commentsGender = [];
+        let userDoneTip = false;
+        let backDoneTip = false;
         while (true) {
             if (cfg) {
                 let comments = Comment.getList(0);
                 for (let k in comments) {
                     if (userCount <= 0) {
-                        Common.log('操作完了');
+                        if (!userDoneTip) {
+                            userDoneTip = true;
+                            this.skipTip('前' + count + '条评论留痕已操作完');
+                        }
                         break;
                     }
 
@@ -288,6 +293,10 @@ let task = {
 
                         userCount--;
                         Common.log('留痕剩余次数', userCount);
+                        if (userCount <= 0 && !userDoneTip) {
+                            userDoneTip = true;
+                            this.skipTip('前' + count + '条评论留痕已操作完');
+                        }
 
                         let privateRate = Math.random();
                         let focusRate = Math.random();
@@ -417,7 +426,10 @@ let task = {
                 let comments = Comment.getList(1);
                 for (let k in comments) {
                     if (backCount <= 0) {
-                        Common.log('操作完了');
+                        if (!backDoneTip) {
+                            backDoneTip = true;
+                            this.skipTip('前' + count + '条评论回复已操作完');
+                        }
                         break;
                     }
                     try {
@@ -497,6 +509,10 @@ let task = {
 
                         backCount--;
                         Common.log('回复剩余次数', backCount);
+                        if (backCount <= 0 && !backDoneTip) {
+                            backDoneTip = true;
+                            this.skipTip('前' + count + '条评论回复已操作完');
+                        }
 
                         if (backCfg.commentZanRate >= Math.random() && !Comment.isZan(comments[k].tag)) {
                             Log.log('评论赞');
@@ -555,7 +571,21 @@ let task = {
             }
 
             Common.log('下一页评论', userCount, backCount);
-            if ((userCount <= 0 && backCount <= 0) || !Common.swipeCommentListOp()) {
+            if (userCount <= 0 && backCount <= 0) {
+                if (cfg && !userDoneTip) {
+                    userDoneTip = true;
+                    this.skipTip('前' + count + '条评论留痕已操作完');
+                }
+                if (backCfg && !backDoneTip) {
+                    backDoneTip = true;
+                    this.skipTip('前' + count + '条评论回复已操作完');
+                }
+                Common.back();
+                System.sleep(1000);
+                Common.log('到底了');
+                break;
+            }
+            if (!Common.swipeCommentListOp()) {
                 Common.back();
                 System.sleep(1000);
                 Common.log('到底了');
