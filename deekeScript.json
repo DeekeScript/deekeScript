@@ -5,8 +5,8 @@
   "head": "images/test/app.png",
   "packageName": "com.tencend.task",
   "settingTopBg": "images/test/setting-top.png",
-  "versionCode": "133",
-  "versionName": "1.3.3",
+  "versionCode": "134",
+  "versionName": "1.3.4",
   "host": "https://home.deeke.top",
   "debug": true,
   "switchSetting": {
