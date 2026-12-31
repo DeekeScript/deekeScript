@@ -91,6 +91,14 @@ let CommentNew = {
         return b.left < Device.width() * 0.12 && b.width() > Device.width() * 0.7;
     },
 
+    avatarCount(container) {
+        let found = container.find(UiSelector().descContains('的头像')) || [];
+        if (typeof found.size === 'function') {
+            return found.size();
+        }
+        return found.length || 0;
+    },
+
     /**
      * @param {boolean} onlyFirstLevel 热评只取一级评论
      * @returns {{nickname:string,content?:string,date:string,ip:string,container:UiObject}[]}
@@ -106,6 +114,9 @@ let CommentNew = {
         Log.log('新评论数量：', contains.length);
         let contents = [];
         for (let i = 0; i < contains.length; i++) {
+            if (this.avatarCount(contains[i]) !== 1) {
+                continue;
+            }
             if (onlyFirstLevel && !this.isFirstLevel(contains[i])) {
                 continue;
             }
@@ -118,6 +129,14 @@ let CommentNew = {
             }
             contents.push(data);
         }
+        contents.sort((a, b) => {
+            let aa = a.container.bounds();
+            let bb = b.container.bounds();
+            if (aa.top !== bb.top) {
+                return aa.top - bb.top;
+            }
+            return aa.left - bb.left;
+        });
         return contents;
     },
 };

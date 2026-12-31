@@ -201,7 +201,7 @@ let Comment = {
             items.push({
                 nickname: nickname || '',
                 content: content,
-                isSelf: this.isSelf(contains[i]),
+                isSelf: this.isSelf(contains[i], nickname),
             });
         }
         return items;
@@ -217,8 +217,8 @@ let Comment = {
                 tag: items[i].container,
                 ip: String(items[i].ip || '').replace(' · ', ''),
                 time: this.getTime(items[i].date),
-                isAuthor: this.isAuthor(items[i].container),
-                isSelf: this.isSelf(items[i].container),
+                isAuthor: this.isAuthor(items[i].container, items[i].nickname),
+                isSelf: this.isSelf(items[i].container, items[i].nickname),
             });
         }
         return result;
@@ -307,6 +307,33 @@ let Comment = {
         }
     },
 
+    commentArea(tag) {
+        if (!tag) {
+            return 0;
+        }
+        try {
+            let b = tag.bounds();
+            return b.width() * b.height();
+        } catch (e) {
+            return 0;
+        }
+    },
+
+    isBetterCommentNode(next, prev) {
+        let nextArea = this.commentArea(next.tag);
+        let prevArea = this.commentArea(prev.tag);
+        if (nextArea > 0 && (prevArea <= 0 || nextArea < prevArea)) {
+            return true;
+        }
+        if (prev.isSelf && !next.isSelf) {
+            return true;
+        }
+        if (prev.isAuthor && !next.isAuthor && nextArea > 0 && nextArea <= prevArea) {
+            return true;
+        }
+        return false;
+    },
+
     pushUniqueComment(contents, data, type) {
         if (!data.nickname) {
             Common.log('评论区nickname无');
@@ -315,12 +342,24 @@ let Comment = {
         if (this.containers && this.containers.length > 100) {
             this.containers.shift();
         }
-        if (this.containers.includes(data.nickname + '_' + data.content + '_' + type)) {
+        let key = data.nickname + '_' + data.content + '_' + type;
+        if (this.containers.includes(key)) {
+            for (let i = 0; i < contents.length; i++) {
+                if (contents[i].nickname == data.nickname && contents[i].content == data.content) {
+                    if (this.isBetterCommentNode(data, contents[i])) {
+                        contents[i] = data;
+                        Common.log('替换为更精确的评论节点', data.nickname, data.isSelf, data.isAuthor);
+                    } else {
+                        Common.log('已存在');
+                    }
+                    return;
+                }
+            }
             Common.log('已存在');
             return;
         }
         contents.push(data);
-        this.containers.push(data.nickname + '_' + data.content + '_' + type);
+        this.containers.push(key);
     },
 
     getListOld(type) {
@@ -336,26 +375,38 @@ let Comment = {
                 tag: contains[i],
                 nickname: this.getNickname(),
                 content: this.getContent(),
-                isAuthor: this.isAuthor(),
-                isSelf: this.isSelf(),
+                isAuthor: this.isAuthor(contains[i], this.getNickname()),
+                isSelf: this.isSelf(contains[i], this.getNickname()),
                 ip: this.getIp(),
                 time: this.getTime(),
             };
             Common.log("评论读取到的数据：", data.nickname, data.content, data.ip, data.time, data.isAuthor, data.isSelf);
             this.pushUniqueComment(contents, data, type);
         }
+        return this.sortCommentsByPosition(contents);
+    },
+
+    sortCommentsByPosition(contents) {
+        contents.sort((a, b) => {
+            let aa = a.tag && a.tag.bounds ? a.tag.bounds() : { top: 0, left: 0 };
+            let bb = b.tag && b.tag.bounds ? b.tag.bounds() : { top: 0, left: 0 };
+            if (aa.top !== bb.top) {
+                return aa.top - bb.top;
+            }
+            return aa.left - bb.left;
+        });
         return contents;
     },
 
     getListNew(type) {
-        let items = this.mapNewComments(false);
+        let items = this.mapNewComments(true);
         Common.log('新评论读取数量', items.length);
         let contents = [];
         for (let i = 0; i < items.length; i++) {
             Common.log("评论读取到的数据：", items[i].nickname, items[i].content, items[i].ip, items[i].time, items[i].isAuthor, items[i].isSelf);
             this.pushUniqueComment(contents, items[i], type);
         }
-        return contents;
+        return this.sortCommentsByPosition(contents);
     },
 
     getList(type) {
@@ -519,7 +570,36 @@ let Comment = {
      * @param {UiObject} [tag]
      * @returns {boolean}
      */
-    isAuthor(tag) {
+    findNicknameTag(root, nickname) {
+        if (!root) {
+            return null;
+        }
+        if (nickname) {
+            let exact = root.findOne(UiSelector().text(String(nickname)));
+            if (exact) {
+                return exact;
+            }
+        }
+        return root.findOne(UiSelector().filter((v) => {
+            let text = v.text();
+            if (!text || text == '我' || text == '我的' || text == '回复' || text == '作者') {
+                return false;
+            }
+            let cls = v.className();
+            return v.isClickable() && (cls == 'android.widget.Button' || cls == 'android.widget.TextView' || cls == '按钮');
+        }));
+    },
+
+    isBadgeOnNicknameRow(badge, nick) {
+        if (!badge || !nick) {
+            return false;
+        }
+        let bb = badge.bounds();
+        let nb = nick.bounds();
+        return bb.centerY() >= nb.top - 10 && bb.centerY() <= nb.bottom + 20 && bb.left >= nb.left;
+    },
+
+    isAuthor(tag, nickname) {
         let root = tag || this.tag;
         if (!root) {
             return false;
@@ -528,20 +608,7 @@ let Comment = {
         if (!author) {
             return false;
         }
-        let nick = root.findOne(UiSelector().filter((v) => {
-            let text = v.text();
-            if (!text || text == '我' || text == '我的' || text == '回复' || text == '作者') {
-                return false;
-            }
-            let cls = v.className();
-            return v.isClickable() && (cls == 'android.widget.Button' || cls == 'android.widget.TextView' || cls == '按钮');
-        }));
-        let ab = author.bounds();
-        if (!nick) {
-            return ab.top <= root.bounds().top + Math.max(80, root.bounds().height() * 0.4);
-        }
-        let nb = nick.bounds();
-        return ab.centerY() >= nb.top - 10 && ab.centerY() <= nb.bottom + 20 && ab.left >= nb.left;
+        return this.isBadgeOnNicknameRow(author, this.findNicknameTag(root, nickname));
     },
 
     /**
@@ -552,10 +619,10 @@ let Comment = {
         if (!data) {
             return false;
         }
-        if (data.isAuthor) {
-            return true;
+        if (data.tag) {
+            return this.isAuthor(data.tag, data.nickname);
         }
-        return !!(data.tag && this.isAuthor(data.tag));
+        return !!data.isAuthor;
     },
 
     /**
@@ -563,7 +630,7 @@ let Comment = {
      * @param {UiObject} [tag]
      * @returns {boolean}
      */
-    isSelf(tag) {
+    isSelf(tag, nickname) {
         let root = tag || this.tag;
         if (!root) {
             return false;
@@ -578,20 +645,7 @@ let Comment = {
         if (!me) {
             return false;
         }
-        let nick = root.findOne(UiSelector().filter((v) => {
-            let text = v.text();
-            if (!text || text == '我' || text == '我的' || text == '回复' || text == '作者') {
-                return false;
-            }
-            let cls = v.className();
-            return v.isClickable() && (cls == 'android.widget.Button' || cls == 'android.widget.TextView' || cls == '按钮');
-        }));
-        let mb = me.bounds();
-        if (!nick) {
-            return mb.top <= root.bounds().top + Math.max(80, root.bounds().height() * 0.4);
-        }
-        let nb = nick.bounds();
-        return mb.centerY() >= nb.top - 10 && mb.centerY() <= nb.bottom + 20 && mb.left >= nb.left;
+        return this.isBadgeOnNicknameRow(me, this.findNicknameTag(root, nickname));
     },
 
     /**
@@ -603,10 +657,10 @@ let Comment = {
         if (!data) {
             return false;
         }
-        if (data.isSelf) {
+        if (data.tag && this.isSelf(data.tag, data.nickname)) {
             return true;
         }
-        if (data.tag && this.isSelf(data.tag)) {
+        if (!data.tag && data.isSelf) {
             return true;
         }
         let nickname = String(data.nickname || '');

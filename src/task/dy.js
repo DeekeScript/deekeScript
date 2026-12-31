@@ -210,17 +210,16 @@ let task = {
 
     //cfg是指对评论用户的相关操作
     dealComments(nickname, cfg, backCfg, count) {
-        if (cfg && backCfg) {
-            count *= 2;
-        }
+        let userCount = cfg ? count : 0;
+        let backCount = backCfg ? count : 0;
 
-        Common.log('count', count);
+        Common.log('count', count, '留痕', userCount, '回复', backCount);
         let commentsGender = [];
         while (true) {
             if (cfg) {
                 let comments = Comment.getList(0);
                 for (let k in comments) {
-                    if (count-- <= 0) {
+                    if (userCount <= 0) {
                         Common.log('操作完了');
                         break;
                     }
@@ -286,6 +285,9 @@ let task = {
                             System.sleep(1500);
                             continue;
                         }
+
+                        userCount--;
+                        Common.log('留痕剩余次数', userCount);
 
                         let privateRate = Math.random();
                         let focusRate = Math.random();
@@ -414,7 +416,7 @@ let task = {
                 Common.log('开始处理回复2');
                 let comments = Comment.getList(1);
                 for (let k in comments) {
-                    if (count-- <= 0) {
+                    if (backCount <= 0) {
                         Common.log('操作完了');
                         break;
                     }
@@ -484,14 +486,17 @@ let task = {
                             continue;
                         }
 
-                        if (Comment.isSelfComment(comments[k]) || Comment.isSelf(comments[k].tag)) {
+                        if (Comment.isSelfComment(comments[k]) || Comment.isSelf(comments[k].tag, comments[k].nickname)) {
                             this.skipTip('当前账号评论，跳过回复：' + comments[k].nickname);
                             continue;
                         }
-                        if (Comment.isAuthorComment(comments[k]) || Comment.isAuthor(comments[k].tag)) {
+                        if (Comment.isAuthorComment(comments[k]) || Comment.isAuthor(comments[k].tag, comments[k].nickname)) {
                             this.skipTip('作者本人评论，跳过回复：' + comments[k].nickname);
                             continue;
                         }
+
+                        backCount--;
+                        Common.log('回复剩余次数', backCount);
 
                         if (backCfg.commentZanRate >= Math.random() && !Comment.isZan(comments[k].tag)) {
                             Log.log('评论赞');
@@ -549,8 +554,8 @@ let task = {
                 }
             }
 
-            Common.log('下一页评论', count);
-            if (count <= 0 || !Common.swipeCommentListOp()) {
+            Common.log('下一页评论', userCount, backCount);
+            if ((userCount <= 0 && backCount <= 0) || !Common.swipeCommentListOp()) {
                 Common.back();
                 System.sleep(1000);
                 Common.log('到底了');
