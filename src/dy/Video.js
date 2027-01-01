@@ -50,9 +50,22 @@ let Video = {
         if (!numTag) {
             return [{
                 text: () => '0',
-            }, null];
+            }, workTag];
         }
         return [numTag, workTag];
+    },
+
+    clickWorksTabIfNeeded() {
+        let workTag = UiSelector().descContains('作品').clickable(true).className('androidx.appcompat.app.ActionBar$Tab').isVisibleToUser(true).findOne();
+        if (!workTag) {
+            return null;
+        }
+        if (!workTag.isSelected()) {
+            Common.click(workTag);
+            Common.log('点击作品tab');
+            Common.sleep(1500 + 500 * Math.random());
+        }
+        return workTag;
     },
 
     /**
@@ -68,18 +81,13 @@ let Video = {
             return false;
         }
 
+        this.clickWorksTabIfNeeded();
+
         let bottom = Device.height() - 200 - Math.random() * 300;
         let top = bottom - 400 - Math.random() * 200;
         let left = Device.width() * 0.1 + Math.random() * (Device.width() * 0.8);
         Gesture.swipe(left, bottom, left, top, 300);
         Common.sleep(2200 + 300 * Math.random());
-
-        //这里需要判断是否是商家
-        if (!workTag.isSelected()) {
-            Common.click(workTag);
-            Common.log('点击workTag');
-            Common.sleep(2000);
-        }
 
         let containers = UiSelector().descMatches(/(视频|图文)/).className('android.view.View').filter(v => {
             return v.desc().indexOf('置顶') === -1;
