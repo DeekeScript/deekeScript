@@ -399,7 +399,8 @@ let Comment = {
     },
 
     getListNew(type) {
-        let items = this.mapNewComments(true);
+        // 留痕和回复按界面从上到下处理当前屏评论，包含已展开的二级评论
+        let items = this.mapNewComments(false);
         Common.log('新评论读取数量', items.length);
         let contents = [];
         for (let i = 0; i < items.length; i++) {
@@ -420,6 +421,8 @@ let Comment = {
         } catch (e) {
         }
         try {
+            // 每次读取都返回当前屏可见评论，跨屏去重交给调用方
+            this.containers = [];
             this.expandComments();
             this.detectNewLayout();
             let contents = this.isNew ? this.getListNew(type) : this.getListOld(type);
@@ -657,10 +660,11 @@ let Comment = {
         if (!data) {
             return false;
         }
-        if (data.tag && this.isSelf(data.tag, data.nickname)) {
+        // 读取评论时已经在复杂模式下识别过「我」标记，跳过时直接沿用
+        if (data.isSelf) {
             return true;
         }
-        if (!data.tag && data.isSelf) {
+        if (data.tag && this.isSelf(data.tag, data.nickname)) {
             return true;
         }
         let nickname = String(data.nickname || '');

@@ -220,6 +220,10 @@ let task = {
         return commented;
     },
 
+    commentSeenKey(comment) {
+        return String((comment && comment.nickname) || '') + '\n' + String((comment && comment.content) || '');
+    },
+
     //cfg是指对评论用户的相关操作
     dealComments(nickname, cfg, backCfg, count) {
         let userCount = cfg ? count : 0;
@@ -229,16 +233,29 @@ let task = {
         let commentsGender = [];
         let userDoneTip = false;
         let backDoneTip = false;
+        let seenUser = {};
+        let seenBack = {};
         while (true) {
-            if (cfg) {
+            let pageRound = 0;
+            while (pageRound++ < 40) {
+            let foundNew = false;
+            if (cfg && userCount > 0) {
                 let comments = Comment.getList(0);
+                let refresh = false;
                 for (let k in comments) {
                     if (userCount <= 0) {
                         break;
                     }
+                    let seenKey = this.commentSeenKey(comments[k]);
+                    if (seenUser[seenKey]) {
+                        continue;
+                    }
+                    seenUser[seenKey] = true;
+                    foundNew = true;
+                    let entered = false;
 
                     try {
-                        if (Comment.isSelfComment(comments[k])) {
+                        if (comments[k].isSelf || Comment.isSelfComment(comments[k])) {
                             this.skipTip('当前账号评论，跳过：' + comments[k].nickname);
                             continue;
                         }
@@ -274,18 +291,21 @@ let task = {
                         Common.log('找到了关键词', comments[k]['content']);
                         Storage.putBoolean('task_dy_toker_comment_' + nickname + '_' + comments[k].nickname, true);
                         try {
+                            entered = true;
                             Comment.intoUserPage(comments[k]);
                             Statistics.viewUser();
                         } catch (e) {
                             Common.log('进入用户页异常处理：', e, e.message);
-                            continue;
+                            refresh = true;
+                            break;
                         }
                         //私密账号
                         if (User.isPrivate()) {
                             Common.back();
                             System.sleep(1500);
                             this.skipTip('私密账号，跳过：' + comments[k].nickname);
-                            continue;
+                            refresh = true;
+                            break;
                         }
 
                         let gender = User.getGender();
@@ -296,7 +316,8 @@ let task = {
                             this.skipTip('性别不匹配，跳过：' + comments[k].nickname);
                             Common.back();
                             System.sleep(1500);
-                            continue;
+                            refresh = true;
+                            break;
                         }
 
                         userCount--;
@@ -313,7 +334,8 @@ let task = {
                             this.skipTip('概率不匹配，跳过：' + comments[k].nickname);
                             Common.back();
                             System.sleep(2000);
-                            continue;
+                            refresh = true;
+                            break;
                         }
 
                         if (cfg.focusRate >= focusRate) {
@@ -342,7 +364,8 @@ let task = {
                             this.skipTip('作品互动概率不匹配，跳过：' + comments[k].nickname);
                             Common.back();
                             System.sleep(2000);
-                            continue;
+                            refresh = true;
+                            break;
                         }
 
                         System.setAccessibilityMode('!fast');
@@ -414,26 +437,43 @@ let task = {
                     } catch (e) {
                         Common.log('处理评论区异常了', e, e.message);
                         //如果在用户页面，则返回
-                        System.setAccessibilityMode('fast');
-                        if (UiSelector().descContains('复制名字').findOne()) {
+                        System.setAccessibilityMode('!fast');
+                        if (User.hasHomeMarkers() || UiSelector().descContains('复制名字').findOne()) {
                             Common.back();
                             Log.log('在用户页面，返回');
                             System.sleep(1000);
                         }
+                        System.setAccessibilityMode('fast');
                     }
+                    if (entered) {
+                        refresh = true;
+                        break;
+                    }
+                }
+                if (refresh) {
+                    Common.log('留痕后重新读取当前屏评论');
+                    continue;
                 }
             }
 
             Common.log('开始处理回复', backCfg);
-            if (backCfg) {
+            if (backCfg && backCount > 0) {
                 Common.log('开始处理回复2');
                 let comments = Comment.getList(1);
+                let refresh = false;
                 for (let k in comments) {
                     if (backCount <= 0) {
                         break;
                     }
+                    let seenKey = this.commentSeenKey(comments[k]);
+                    if (seenBack[seenKey]) {
+                        continue;
+                    }
+                    seenBack[seenKey] = true;
+                    foundNew = true;
+                    let touched = false;
                     try {
-                        if (Comment.isSelfComment(comments[k])) {
+                        if (comments[k].isSelf || Comment.isSelfComment(comments[k])) {
                             this.skipTip('当前账号评论，跳过回复：' + comments[k].nickname);
                             continue;
                         }
@@ -479,11 +519,13 @@ let task = {
                             //进入用户中心查看性别
                             try {
                                 Common.log('进入用户主页获取性别');
+                                touched = true;
                                 Comment.intoUserPage(comments[k]);
                                 Statistics.viewUser();
                             } catch (e) {
                                 Common.log('进入用户页异常处理2：', e, e.message);
-                                continue;
+                                refresh = true;
+                                break;
                             }
 
                             gender = User.getGender();
@@ -495,15 +537,27 @@ let task = {
                         Common.log('性别选项：', gender);
                         if (backCfg.gender && !backCfg.gender.includes(gender)) {
                             this.skipTip('回复性别不匹配，跳过：' + comments[k].nickname);
+                            if (touched) {
+                                refresh = true;
+                                break;
+                            }
                             continue;
                         }
 
-                        if (Comment.isSelfComment(comments[k]) || Comment.isSelf(comments[k].tag, comments[k].nickname)) {
+                        if (comments[k].isSelf || Comment.isSelfComment(comments[k]) || Comment.isSelf(comments[k].tag, comments[k].nickname)) {
                             this.skipTip('当前账号评论，跳过回复：' + comments[k].nickname);
+                            if (touched) {
+                                refresh = true;
+                                break;
+                            }
                             continue;
                         }
                         if (Comment.isAuthorComment(comments[k]) || Comment.isAuthor(comments[k].tag, comments[k].nickname)) {
                             this.skipTip('作者本人评论，跳过回复：' + comments[k].nickname);
+                            if (touched) {
+                                refresh = true;
+                                break;
+                            }
                             continue;
                         }
 
@@ -521,6 +575,7 @@ let task = {
                             let backTag = comments[k].tag.findOne(UiSelector().text('回复')) || comments[k].tag.children().findOne(UiSelector().text('回复'));
                             Common.log('backTag', backTag);
                             if (backTag) {
+                                touched = true;
                                 backTag.click();
                                 System.sleep(1500);
                                 let msg = '';
@@ -563,7 +618,21 @@ let task = {
                             System.sleep(1000);
                         }
                     }
+                    if (touched) {
+                        refresh = true;
+                        break;
+                    }
                 }
+                if (refresh) {
+                    Common.log('回复后重新读取当前屏评论');
+                    continue;
+                }
+            }
+
+            if (!foundNew) {
+                break;
+            }
+            Common.log('当前屏继续读取评论');
             }
 
             if (cfg && userCount <= 0 && !userDoneTip) {
@@ -577,7 +646,7 @@ let task = {
                 System.sleep(1500);
             }
 
-            Common.log('下一页评论', userCount, backCount);
+            Common.log('当前屏评论已处理完，滑动下一屏', userCount, backCount);
             if (userCount <= 0 && backCount <= 0) {
                 Common.back();
                 System.sleep(1000);
